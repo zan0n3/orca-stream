@@ -7,6 +7,7 @@ import { getNativeChatExperimentalSearchEntry } from './native-chat-experimental
 import { getEphemeralVmsSearchEntry } from './ephemeral-vms-search'
 import { getTwitchChatSearchEntry } from './twitch-chat-search-entry'
 import { getStreamOverlaySearchEntry } from './stream-overlay-search-entry'
+import { getWslHostsExperimentalSearchEntry } from './wsl-hosts-experimental-search'
 
 export const getExperimentalPaneSearchEntries = createLocalizedCatalog(
   (): SettingsSearchEntry[] => [
@@ -184,7 +185,11 @@ export const getExperimentalPaneSearchEntries = createLocalizedCatalog(
     getNewWorktreeCardStyleSearchEntry(),
     getEphemeralVmsSearchEntry(),
     getTwitchChatSearchEntry(),
-    getStreamOverlaySearchEntry()
+    getStreamOverlaySearchEntry(),
+    // Why: only a Windows desktop shows this toggle, so only there may search find it.
+    ...(typeof window !== 'undefined' && window.api?.runtimeEnvironments?.wslHosts
+      ? [getWslHostsExperimentalSearchEntry()]
+      : [])
   ]
 )
 
