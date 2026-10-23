@@ -33,6 +33,8 @@ const INHERITED_STATE_ENV = [
 ]
 // Why: an Orca terminal points this at the live app's CLI, which a test's child shell would run.
 const INHERITED_LIVE_CLI_ENV = ['ORCA_CODEX_LAUNCH_PREFLIGHT']
+// Why: the orca-stream launcher sets this; a test's quit would mark the live app's crash as a clean exit.
+const INHERITED_LIVE_APP_ENV = ['ORCA_CLEAN_EXIT_MARKER']
 // Why: opted-in real-agent suites point a real CLI at its own home on purpose; each suite's own switch.
 const REAL_AGENT_SUITE_SWITCHES = [
   'ORCA_REAL_CLAUDE_SUPERVISED_STOP',
@@ -202,7 +204,7 @@ const state = (globalThis.orcaRealAgentHomeWriteGuard ??= install())
 export function clearInheritedAgentStateEnv(): void {
   const inheritedEnvToUnset = realAgentSuiteOptedIn()
     ? []
-    : [...INHERITED_STATE_ENV, ...INHERITED_LIVE_CLI_ENV]
+    : [...INHERITED_STATE_ENV, ...INHERITED_LIVE_CLI_ENV, ...INHERITED_LIVE_APP_ENV]
   for (const name of inheritedEnvToUnset) {
     if (name === 'CLAUDE_CONFIG_DIR' && process.env.ORCA_REAL_CLAUDE_CLI_TEST === '1') {
       continue

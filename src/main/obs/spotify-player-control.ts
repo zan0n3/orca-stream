@@ -1,4 +1,4 @@
-import { runProcess } from '../../shared/child-process/run-process'
+import { runProcess } from '@orca/process-host'
 
 /** The streamer's music app, paused while a song plays on stream and faded back in after. */
 export type MusicPlayerControl = {

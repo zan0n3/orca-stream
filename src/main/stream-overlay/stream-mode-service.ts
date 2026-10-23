@@ -1,7 +1,7 @@
 import { access, constants } from 'node:fs/promises'
 import path from 'node:path'
 import type { BrowserWindow, Display, Rectangle } from 'electron'
-import { runProcess } from '../../shared/child-process/run-process'
+import { runProcess } from '@orca/process-host'
 import type { StreamModeState, StreamOverlayPage } from '../../shared/stream-overlay'
 
 const HOOK_TIMEOUT_MS = 30_000
