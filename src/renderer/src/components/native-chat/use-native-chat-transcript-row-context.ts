@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { structuredAgentLabel } from '@/lib/structured-agent-session-launch-label'
-import type { NativeChatLiveSession } from './use-native-chat-live-session'
+import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import type { NativeChatLiveSession } from './session/terminal/read/native-chat-live-session-contract'
 import type { NativeChatTranscriptRowContext } from './NativeChatTranscriptRow'
-import type { StructuredAgentSessionHostWork } from './use-structured-agent-session-transport-state'
+import type { StructuredAgentSessionHostWork } from './session/structured/use-structured-agent-session-transport-state'
 
 type NativeChatTranscriptRowContextInput = Omit<
   NativeChatTranscriptRowContext,
@@ -12,7 +12,6 @@ type NativeChatTranscriptRowContextInput = Omit<
   hostWork: StructuredAgentSessionHostWork | undefined
 }
 
-/** The context every transcript row reads, stable until one of its inputs changes. */
 export function useNativeChatTranscriptRowContext({
   agent,
   hostWork,
@@ -20,10 +19,10 @@ export function useNativeChatTranscriptRowContext({
   revealedDiff,
   taskListPredecessors,
   expandedTurnIds,
+  latestTurnKey,
   deliveryNotices,
-  allowFileUriLinks,
   runtimeContext,
-  onLinkClick,
+  structuredAttachments,
   onToggleExpandedTurn,
   subagentDisclosure,
   onScrollMessageToTop,
@@ -37,10 +36,10 @@ export function useNativeChatTranscriptRowContext({
       revealedDiff,
       taskListPredecessors,
       expandedTurnIds,
+      latestTurnKey,
       deliveryNotices,
-      allowFileUriLinks,
       runtimeContext,
-      onLinkClick,
+      structuredAttachments,
       onToggleExpandedTurn,
       subagentDisclosure,
       onScrollMessageToTop,
@@ -49,14 +48,14 @@ export function useNativeChatTranscriptRowContext({
     [
       agent,
       hostWork,
-      allowFileUriLinks,
       expandSignal,
       expandedTurnIds,
+      latestTurnKey,
       deliveryNotices,
-      onLinkClick,
       onRevealDiff,
       revealedDiff,
       runtimeContext,
+      structuredAttachments,
       onScrollMessageToTop,
       taskListPredecessors,
       subagentDisclosure,

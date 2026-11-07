@@ -3,10 +3,10 @@ import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 import { NativeChatCopyButton } from './NativeChatCopyButton'
+import { NativeChatActionButton } from './NativeChatActionButton'
 import type { NativeChatComposerNotice } from './native-chat-composer-notice'
 
-/** One card above the composer, one row per notice, errors first. The live region stays mounted so
- *  a screen reader hears the first notice too. */
+/** Keep the live region mounted so screen readers announce the first notice; show errors first. */
 export function NativeChatComposerNotices({
   notices,
   className
@@ -36,7 +36,6 @@ export function NativeChatComposerNotices({
   )
 }
 
-/** The card where a question or approval card has taken the composer's place. */
 export function NativeChatPromptSlotNotices({
   notices
 }: {
@@ -87,17 +86,7 @@ function NoticeRow({ notice }: { notice: NativeChatComposerNotice }): React.JSX.
         >
           {notice.content ?? notice.text}
         </p>
-        {notice.action ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={notice.action.disabled}
-            onClick={notice.action.onClick}
-          >
-            {notice.action.label}
-          </Button>
-        ) : null}
+        {notice.action ? <NativeChatActionButton {...notice.action} /> : null}
         {notice.onDismiss ? (
           <Button
             type="button"

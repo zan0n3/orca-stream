@@ -1,27 +1,13 @@
-import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/worktree-runtime-owner'
-import type { WorktreeRuntimeOwnerState } from '@/lib/worktree-runtime-owner-state'
+import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import type { WorktreeRuntimeOwnerState } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import type { AppState } from '@/store/types'
-import {
-  createNativeChatTabOwnerSelector,
-  findTerminalTabWorktreeId
-} from './native-chat-file-link'
+import { createNativeChatTabOwnerSelector } from './pane/ownership/native-chat-tab-owner'
+import { chatWorkspaceByTabId as findTerminalTabWorktreeId } from '../../lib/structured-chat-tab-index'
 
 export type NativeChatRuntimeOwnerState = Pick<AppState, 'tabsByWorktree'> &
   WorktreeRuntimeOwnerState
 
-/**
- * The runtime owner id for a Native Chat pane, as a primitive — non-null only for
- * `runtime:` hosts (Model B), null for local and `ssh:` (Model A stays local).
- *
- * KTD-1: intentionally decoupled from `resolveNativeChatFileLinkContext`, which
- * returns null whenever the worktree *path* can't resolve (store hydration, folder
- * scopes, a remote worktree whose path hasn't landed). In that window the owner is
- * still knowable and the transport must route to the runtime — reusing the
- * path-coupled context would fall back to local session data, the exact bug this
- * kills. Resolve the owner from the tab→worktree mapping alone; do not merge the
- * two selections. The shared helper (`findTerminalTabWorktreeId`) is the right
- * level of reuse.
- */
+/** Resolve runtime ownership from tab/worktree identity even before path hydration; path-coupled file context would wrongly route local (KTD-1). */
 export function selectNativeChatRuntimeEnvironmentId(
   state: NativeChatRuntimeOwnerState,
   terminalTabId: string

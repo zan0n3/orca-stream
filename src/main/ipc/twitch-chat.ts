@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain, net } from 'electron'
 import WebSocket from 'ws'
-import type { Store } from '../persistence'
+import type { Store } from '../persistence/loading-store/store'
 import type { GlobalSettings } from '../../shared/global-settings-types'
 import type {
   TwitchChatAuthState,

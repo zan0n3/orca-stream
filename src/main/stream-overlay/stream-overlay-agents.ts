@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-ipc-payload'
-import type { AgentStatusState } from '../../shared/agent-status-types'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
+import type { AgentStatusState } from '../../shared/agent-status/contracts/agent-status-types'
 import type { StreamOverlayAgent } from '../../shared/stream-overlay'
 
 // Why: finished agents linger briefly so viewers see the "done" moment, then drop off the overlay.

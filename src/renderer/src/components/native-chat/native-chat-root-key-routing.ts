@@ -1,5 +1,5 @@
 import { getShortcutPlatform } from '@/lib/shortcut-platform'
-import { findNativeChatPasteField } from '@/lib/native-chat-paste-request'
+import { findNativeChatPasteField } from '@/components/native-chat/paste/native-chat-paste-request'
 import type { NativeChatComposerHandle } from './native-chat-composer-types'
 import {
   shouldFocusNativeChatComposerFromEditingKey,
@@ -13,11 +13,10 @@ type NativeChatRootKeyEvent = KeyboardRedirectEvent & {
   stopPropagation: () => void
 }
 
-/** Routes a key pressed in the chat pane outside any input to the chat's input. */
 export function routeNativeChatRootKeyToInput(
   event: NativeChatRootKeyEvent,
   composer: NativeChatComposerHandle | null,
-  questionAnswerInput: HTMLInputElement | null
+  questionAnswerInput: HTMLInputElement | HTMLTextAreaElement | null
 ): void {
   // A focused transcript or code box owns Space paging; typing elsewhere still reaches the composer.
   if (
@@ -28,8 +27,7 @@ export function routeNativeChatRootKeyToInput(
   ) {
     return
   }
-  // Backspace/Delete outside an input focuses the composer (like typing)
-  // but inserts nothing — let the now-focused field handle the keystroke.
+  // Editing keys outside inputs focus the composer without inserting text.
   if (shouldFocusNativeChatComposerFromEditingKey(event)) {
     composer?.focus()
     return

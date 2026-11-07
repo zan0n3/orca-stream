@@ -1,4 +1,4 @@
-import type { AgentStatusState } from './agent-status-types'
+import type { AgentStatusState } from './agent-status/contracts/agent-status-types'
 
 export const DEFAULT_STREAM_OVERLAY_PORT = 47_320
 export const STREAM_OVERLAY_PAGES = ['chat', 'agents'] as const

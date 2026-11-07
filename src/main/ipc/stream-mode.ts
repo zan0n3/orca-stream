@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
-import type { Store } from '../persistence'
+import type { Store } from '../persistence/loading-store/store'
 import { STREAM_CHAT_WINDOW_TITLE, type StreamModeState } from '../../shared/stream-overlay'
 import { isWindowlessLaunch } from '../window/foreground-activation-policy'
 import {

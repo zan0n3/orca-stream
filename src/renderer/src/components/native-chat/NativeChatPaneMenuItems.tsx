@@ -13,11 +13,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut
 } from '@/components/ui/dropdown-menu'
-import { ClearPaneTitleMenuItem } from '@/components/terminal-pane/ClearPaneTitleMenuItem'
+import { ClearPaneTitleMenuItem } from '@/components/terminal-pane/titles/ClearPaneTitleMenuItem'
 import { translate } from '@/i18n/i18n'
 import type { NativeChatContextMenuActions } from './use-native-chat-context-menu'
 
-/** The terminal pane's layout and identity rows, for a chat that sits in a terminal pane. */
 export function NativeChatPaneMenuItems({
   actions,
   splitShortcutLabels

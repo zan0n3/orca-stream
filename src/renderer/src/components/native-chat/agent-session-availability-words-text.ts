@@ -3,9 +3,7 @@ import {
   AGENT_SESSION_FAILURE_COPY as COPY,
   type AgentSessionFailureCopyId,
   type AgentSessionFailureCopyValues
-} from '../../../../shared/agent-session-failure-copy'
-
-// Desktop words for why no chat can start under an account, before and after a send.
+} from '../../../../shared/agent-session/failures/agent-session-failure-copy'
 
 type AvailabilityCopyId = Extract<
   AgentSessionFailureCopyId,
@@ -14,12 +12,17 @@ type AvailabilityCopyId = Extract<
   | 'codexSystemNotSignedIn'
   | 'codexManagedNotSignedIn'
   | 'antigravityNotSignedIn'
+  | 'antigravitySystemNotSignedIn'
   | 'agentCommandNotSignedIn'
   | 'interactiveAgentNotSignedIn'
   | 'agentNotSignedIn'
   | 'thenSendAgain'
   | 'cliMissing'
+  | 'cliMissingInWslDistro'
   | 'cliTooOld'
+  | 'modelUnavailable'
+  | 'modelUnavailableUpdate'
+  | 'modelNotSelected'
 >
 
 export const AVAILABILITY_PIECES: Record<
@@ -76,8 +79,38 @@ export const AVAILABILITY_PIECES: Record<
       COPY.antigravityNotSignedIn,
       values
     ),
+  antigravitySystemNotSignedIn: (values) =>
+    translate(
+      'components.native-chat.failureWords.antigravitySystemNotSignedIn',
+      COPY.antigravitySystemNotSignedIn,
+      values
+    ),
+  modelUnavailable: (values) =>
+    translate(
+      'components.native-chat.failureWords.modelUnavailable',
+      COPY.modelUnavailable,
+      values
+    ),
+  modelNotSelected: (values) =>
+    translate(
+      'components.native-chat.failureWords.modelNotSelected',
+      COPY.modelNotSelected,
+      values
+    ),
+  modelUnavailableUpdate: (values) =>
+    translate(
+      'components.native-chat.failureWords.modelUnavailableUpdate',
+      COPY.modelUnavailableUpdate,
+      values
+    ),
   cliMissing: (values) =>
     translate('components.native-chat.failureWords.cliMissing', COPY.cliMissing, values),
+  cliMissingInWslDistro: (values) =>
+    translate(
+      'components.native-chat.failureWords.cliMissingInWslDistro',
+      COPY.cliMissingInWslDistro,
+      values
+    ),
   cliTooOld: (values) =>
     translate('components.native-chat.failureWords.cliTooOld', COPY.cliTooOld, values)
 }

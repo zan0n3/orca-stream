@@ -4,12 +4,12 @@ import { RUNTIME_PROTOCOL_VERSION } from '../../../shared/protocol-version'
 import {
   runtimeEnvironmentStatusFromSnapshot,
   type RuntimeHostStatusSnapshot
-} from '../../../shared/runtime-host-status'
+} from '../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { RuntimeRpcResponse } from '../../../shared/runtime-rpc-envelope'
 import type { RuntimeStatus } from '../../../shared/runtime-types'
 import type { SshConnectionState } from '../../../shared/ssh-types'
 import { getDefaultWorkspaceSession } from '../../../shared/constants'
-import type { WorkspaceSessionState } from '../../../shared/workspace-session-state-types'
+import type { WorkspaceSessionState } from '../../../shared/workspace-session/workspace-session-state-types'
 import type { BrowserWorkspace } from '../../../shared/browser-workspace-types'
 import type { Tab } from '../../../shared/tab-types'
 import type { MobileDesktopRelayHosts } from './mobile-desktop-relay-hosts'
@@ -59,9 +59,11 @@ function fakeHosts(
     id: string
     name: string
     snapshot: RuntimeHostStatusSnapshot
-    orcadDeployment?: { sshTargetId: string }
+    orcadDeployment?: { sshTargetId: string } | { kind: 'wsl' }
     runtimeId?: string | null
     pairedDeviceId?: string
+    stoppedOnDesktop?: true
+    unavailableOnDesktop?: true
   }[]
 ) {
   const state = {
@@ -71,15 +73,25 @@ function fakeHosts(
     sshTargetLabels: new Map<string, string>(),
     sshConnectionStates: new Map<string, SshConnectionState>()
   }
-  // worktree.ps only; the producer's catalog reads go unanswered, as an older server's would.
+  // Simulate an older server answering only worktree.ps, leaving producer catalog reads pending.
   const call = vi.fn<MobileDesktopRelayHosts['call']>()
   const hosts: MobileDesktopRelayHosts = {
     list: () => ({
       environments: state.environments.map(
-        ({ id, name, orcadDeployment, runtimeId, pairedDeviceId }) => ({
+        ({
           id,
           name,
           orcadDeployment,
+          runtimeId,
+          pairedDeviceId,
+          stoppedOnDesktop,
+          unavailableOnDesktop
+        }) => ({
+          id,
+          name,
+          orcadDeployment,
+          stoppedOnDesktop,
+          unavailableOnDesktop,
           pairingRevision: state.pairingRevision,
           runtimeId: runtimeId === undefined ? 'runtime-a' : runtimeId,
           pairedDeviceId
@@ -155,11 +167,10 @@ describe('mobile relay host catalog', () => {
       { hostId: 'runtime:ready', label: 'Build box', health: 'available', relay: 'ready' },
       { hostId: 'runtime:old', label: 'ThinkPad', health: 'available', relay: 'update-needed' },
       { hostId: 'runtime:down', label: 'VM', health: 'connecting', relay: 'unavailable' },
-      // A build's capabilities outlive contact, so an old server stays update-needed offline.
+      // Build capabilities remain known while offline.
       { hostId: 'runtime:old-down', label: 'Pi', health: 'connecting', relay: 'update-needed' },
       { hostId: 'runtime:new', label: 'Fresh', health: 'connecting', relay: 'unavailable' }
     ])
-    // Listing reads what the desktop already knows; it never contacts a server.
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(call).not.toHaveBeenCalled()
   })
@@ -181,6 +192,30 @@ describe('mobile relay host catalog', () => {
     expect(renamed.list().hosts.map((host) => host.label)).toEqual(['Build box'])
   })
 
+  it('marks a WSL host stopped on the desktop only once the desktop confirmed the stop', () => {
+    const wsl = {
+      id: 'wsl:ubuntu',
+      name: 'Ubuntu (WSL)',
+      snapshot: snapshot('wsl:ubuntu', 'unreachable'),
+      orcadDeployment: { kind: 'wsl' as const }
+    }
+    const unconfirmed = {
+      hostId: 'runtime:wsl%3Aubuntu',
+      label: 'Ubuntu (WSL)',
+      health: 'connecting',
+      relay: 'unavailable'
+    }
+    expect(catalog(fakeHosts([wsl]).hosts).catalog.list().hosts).toEqual([unconfirmed])
+    const stopped = fakeHosts([{ ...wsl, stoppedOnDesktop: true }]).hosts
+    expect(catalog(stopped).catalog.list().hosts).toEqual([
+      { ...unconfirmed, stoppedOnDesktop: true }
+    ])
+    const notConnected = fakeHosts([{ ...wsl, unavailableOnDesktop: true }]).hosts
+    expect(catalog(notConnected).catalog.list().hosts).toEqual([
+      { ...unconfirmed, unavailableOnDesktop: true }
+    ])
+  })
+
   it('does not list a managed server while its SSH host is reached over the SSH relay', () => {
     const { hosts, state } = fakeHosts([
       {
@@ -199,7 +234,7 @@ describe('mobile relay host catalog', () => {
       reconnectAttempt: 0,
       managedServer: { kind: 'relay', reason: 'relay_terminals_live' }
     })
-    // Its workspaces are the SSH host's, which the desktop already lists to the phone itself.
+    // The phone already lists these workspaces under the SSH host.
     expect(
       catalog(hosts)
         .catalog.list()
@@ -237,7 +272,7 @@ describe('mobile relay host catalog', () => {
     expect(call).toHaveBeenCalledWith(
       expect.objectContaining({ environmentId: 'env' }),
       'worktree.ps',
-      // The phone's full-catalog limit: the server's default page would silently truncate.
+      // Default server pagination would silently truncate the full catalog.
       { limit: 10_000, supportsWorktreeVisibilitySourceDefaults: true },
       { expected: { pairingRevision: 1, runtimeId: 'runtime-a' } }
     )
@@ -253,13 +288,11 @@ describe('mobile relay host catalog', () => {
 
     state.environments = [{ id: 'env', name: 'Box', snapshot: snapshot('env', 'unreachable') }]
     const offline = await hostCatalog.worktrees('runtime:env')
-    // Never re-fetched while the desktop itself cannot reach it, and never rewritten as idle.
     expect(call).toHaveBeenCalledTimes(1)
     expect(offline).toEqual({
       worktrees: [{ worktreeId: 'w', hostId: 'runtime:env', status: 'working' }]
     })
 
-    // A failed fetch on a server that looks reachable also serves the last rows.
     state.environments = [{ id: 'env', name: 'Box', snapshot: snapshot('env', 'live') }]
     call.mockRejectedValueOnce(new Error('socket closed'))
     await expect(hostCatalog.worktrees('runtime:env')).resolves.toEqual(offline)
@@ -326,7 +359,6 @@ describe('mobile relay host catalog', () => {
     await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(1))
     state.pairingRevision = 2
     call.mockResolvedValueOnce(psReply([{ worktreeId: 'new-server-row', hostId: 'local' }]))
-    // Never joins the old server's fetch, still pending here.
     const next = hostCatalog.worktrees('runtime:env')
     await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(2))
     expect(call).toHaveBeenLastCalledWith(expect.anything(), 'worktree.ps', expect.anything(), {
@@ -334,7 +366,6 @@ describe('mobile relay host catalog', () => {
     })
     await expect(next).resolves.toMatchObject({ worktrees: [{ worktreeId: 'new-server-row' }] })
     answerOldFetch(psReply([{ worktreeId: 'old-server-row', hostId: 'local' }]))
-    // The old server's late answer is dropped; the earlier request reads the new server's rows.
     await expect(rows).resolves.toEqual({
       worktrees: [{ worktreeId: 'new-server-row', hostId: 'runtime:env' }]
     })
@@ -358,7 +389,6 @@ describe('mobile relay host catalog', () => {
     answerFetch(psReply([{ worktreeId: 'w', hostId: 'local' }]))
     await expect(rows).resolves.toEqual({ worktrees: null })
     expect(hostCatalog.list().hosts).toEqual([])
-    // Added back under the same id and identity: the late rows were pruned, not kept.
     state.environments = [{ ...removed[0]!, snapshot: snapshot('env', 'unreachable') }]
     await expect(hostCatalog.worktrees('runtime:env')).resolves.toEqual({ worktrees: null })
   })
@@ -370,7 +400,6 @@ describe('mobile relay host catalog', () => {
     call.mockResolvedValue(psReply([{ worktreeId: 'w', hostId: 'local' }]))
     const { catalog: hostCatalog } = catalog(hosts)
     await hostCatalog.worktrees('runtime:env')
-    // A manual disconnect retires the desktop's transport and its status owner.
     state.environments = [
       {
         id: 'env',
@@ -439,7 +468,7 @@ describe('mobile relay host catalog', () => {
 })
 
 describe("mobile relay host catalog: the desktop sidebar's own view of server rows", () => {
-  // What resolveRpcWorkspaceCreatorProvenance records: a relayed phone records the desktop relaying it.
+  // Relayed phone creates record the relaying desktop as provenance.
   const creators = [
     { worktreeId: 'mine', creatorProvenance: { kind: 'paired-device', deviceId: 'desktop' } },
     { worktreeId: 'other', creatorProvenance: { kind: 'paired-device', deviceId: 'laptop' } },
@@ -462,7 +491,6 @@ describe("mobile relay host catalog: the desktop sidebar's own view of server ro
   it('marks rows someone else created, whatever the desktop filter says', async () => {
     const rows = await serverRows({})
     expect(marked(rows, 'desktopOtherClient')).toEqual(['other', 'server'])
-    // Marked, never dropped: deep links and lineage still resolve every row.
     expect(rows.worktrees).toHaveLength(creators.length)
   })
 
@@ -520,10 +548,163 @@ describe("mobile relay host catalog: the desktop sidebar's own view of server ro
             unknown: [tab('unknown', 'terminal')]
           }
         },
-        // Another host's session says nothing about this server's rows.
         local: { browserTabsByWorktree: { other: [browserTab('other')] } }
       }
     })
     expect(marked(rows, 'hasHostSidebarActivity')).toEqual(['mine', 'server'])
+  })
+})
+
+describe('mobile relay host catalog: the focused workspace context', () => {
+  const row = {
+    worktreeId: 'repo-1::/srv/app',
+    repoId: 'repo-1',
+    hostId: 'local',
+    path: '/srv/app',
+    branch: 'refs/heads/feature',
+    displayName: 'App feature'
+  }
+
+  it('answers from the rows the desktop already holds, without another fetch', async () => {
+    const { hosts, call } = fakeHosts([
+      { id: 'env', name: 'Box', snapshot: snapshot('env', 'live') }
+    ])
+    call.mockResolvedValue(psReply([row]))
+    const { catalog: hostCatalog } = catalog(hosts)
+    await hostCatalog.worktrees('runtime:env')
+    call.mockClear()
+
+    await expect(hostCatalog.workspaceContext('runtime:env', row.worktreeId)).resolves.toEqual({
+      worktreeId: row.worktreeId,
+      path: '/srv/app',
+      branch: 'refs/heads/feature',
+      displayName: 'App feature'
+    })
+    expect(call).not.toHaveBeenCalled()
+  })
+
+  it('fetches on a cache miss, then throttles repeated misses for the same workspace', async () => {
+    let now = 1_000
+    const { hosts, call } = fakeHosts([
+      { id: 'env', name: 'Box', snapshot: snapshot('env', 'live') }
+    ])
+    call.mockResolvedValue(psReply([row]))
+    const serverRows = new PairedServerRowsProducer({
+      hasDemand: () => false,
+      hostLabelOverrides: () => new Map()
+    })
+    serverRows.attach(hosts)
+    const hostCatalog = new MobileRelayHostCatalog({
+      hosts,
+      serverRows,
+      hostLabelOverrides: () => new Map(),
+      getWorkspaceSession: () => null,
+      now: () => now
+    })
+
+    await expect(
+      hostCatalog.workspaceContext('runtime:env', row.worktreeId)
+    ).resolves.toMatchObject({ displayName: 'App feature' })
+    expect(call).toHaveBeenCalledTimes(1)
+
+    await expect(hostCatalog.workspaceContext('runtime:env', 'repo-1::/gone')).resolves.toBeNull()
+    await expect(hostCatalog.workspaceContext('runtime:env', 'repo-1::/gone')).resolves.toBeNull()
+    expect(call).toHaveBeenCalledTimes(2)
+    now += 10_000
+    await expect(hostCatalog.workspaceContext('runtime:env', 'repo-1::/gone')).resolves.toBeNull()
+    expect(call).toHaveBeenCalledTimes(3)
+  })
+
+  it('answers null for an unreachable server or a non-server host without dialing', async () => {
+    const { hosts, call } = fakeHosts([
+      { id: 'env', name: 'Box', snapshot: snapshot('env', 'unreachable') }
+    ])
+    const { catalog: hostCatalog } = catalog(hosts)
+
+    await expect(hostCatalog.workspaceContext('runtime:env', row.worktreeId)).resolves.toBeNull()
+    await expect(hostCatalog.workspaceContext('ssh:devbox', row.worktreeId)).resolves.toBeNull()
+    expect(call).not.toHaveBeenCalled()
+  })
+
+  it('stops waiting on a hung server and answers null', async () => {
+    vi.useFakeTimers()
+    try {
+      const { hosts, call } = fakeHosts([
+        { id: 'env', name: 'Box', snapshot: snapshot('env', 'live') }
+      ])
+      call.mockReturnValue(new Promise(() => {}))
+      const { catalog: hostCatalog } = catalog(hosts)
+
+      let settled = false
+      const pending = hostCatalog
+        .workspaceContext('runtime:env', row.worktreeId)
+        .finally(() => (settled = true))
+      await vi.advanceTimersByTimeAsync(1_499)
+      expect(settled).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(pending).resolves.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('mobile relay host catalog: the focused workspace context under panel polling', () => {
+  const id = 'repo-1::/srv/app'
+
+  it('lets many panels polling a hung server share one fetch and one bounded wait per window', async () => {
+    vi.useFakeTimers()
+    try {
+      const { hosts, call } = fakeHosts([
+        { id: 'env', name: 'Box', snapshot: snapshot('env', 'live') }
+      ])
+      call.mockReturnValue(new Promise(() => {}))
+      const { catalog: hostCatalog } = catalog(hosts)
+      const stalledMs: number[] = []
+      // A 2 s poll from 8 panels for 30 s: one bounded wait per 10 s miss window, not per panel or poll.
+      for (let tick = 0; tick < 15; tick += 1) {
+        const started = Date.now()
+        const polls = Array.from({ length: 8 }, () =>
+          hostCatalog.workspaceContext('runtime:env', id).then(() => Date.now() - started)
+        )
+        await vi.advanceTimersByTimeAsync(1_500)
+        stalledMs.push(...(await Promise.all(polls)))
+        await vi.advanceTimersByTimeAsync(500)
+      }
+      expect(stalledMs.filter((ms) => ms > 0)).toHaveLength(3)
+      expect(Math.max(...stalledMs)).toBeLessThanOrEqual(1_500)
+      // The hung fetch is joined, not reissued.
+      expect(call).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('throttles a server whose fetch fails instead of retrying it on every poll', async () => {
+    let now = 1_000
+    const { hosts, call } = fakeHosts([
+      { id: 'env', name: 'Box', snapshot: snapshot('env', 'live') }
+    ])
+    call.mockRejectedValue(new Error('transport_closed'))
+    const serverRows = new PairedServerRowsProducer({
+      hasDemand: () => false,
+      hostLabelOverrides: () => new Map()
+    })
+    serverRows.attach(hosts)
+    const hostCatalog = new MobileRelayHostCatalog({
+      hosts,
+      serverRows,
+      hostLabelOverrides: () => new Map(),
+      getWorkspaceSession: () => null,
+      now: () => now
+    })
+
+    for (let poll = 0; poll < 5; poll += 1) {
+      await expect(hostCatalog.workspaceContext('runtime:env', id)).resolves.toBeNull()
+      now += 2_000
+    }
+    expect(call).toHaveBeenCalledTimes(1)
+    await expect(hostCatalog.workspaceContext('runtime:env', id)).resolves.toBeNull()
+    expect(call).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-ipc-payload'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { STREAM_OVERLAY_DONE_LINGER_MS, projectStreamOverlayAgents } from './stream-overlay-agents'
 
 function row(overrides: Partial<AgentStatusIpcPayload>): AgentStatusIpcPayload {

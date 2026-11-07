@@ -1,17 +1,20 @@
+import { openNativeChatAccountUsageModal } from './usage/native-chat-account-usage-modal'
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
-import { dispatchStructuredAgentSessionComposerCommand } from '../../../../shared/structured-agent-session-composer'
+import { dispatchStructuredAgentSessionComposerCommand } from '../../../../shared/agent-session/view/structured-agent-session-composer'
+import { localizeStructuredComposerOutcome } from './structured-composer-command-error-text'
 import { useStructuredAgentAcceptsImages } from '@/runtime/use-host-structured-agent'
 import type {
   NativeChatOptionPickerRequest,
   NativeChatStructuredComposerTransport
 } from './native-chat-composer-types'
 import type { NativeChatStructuredViewProps } from './native-chat-view-types'
-import type { useStructuredAgentSession } from './use-structured-agent-session'
-import type { AgentType } from '../../../../shared/agent-status-types'
+import type { useStructuredAgentSession } from './session/structured/use-structured-agent-session'
+import type { NativeChatPaneFork } from './use-native-chat-fork'
+import type { AgentType } from '../../../../shared/agent-status/contracts/agent-status-types'
+import type { AgentSessionThreadGoalChange } from '../../../../shared/agent-session/agent-session-thread-goal-wire'
 import { translate } from '@/i18n/i18n'
-import { structuredAgentLabel } from '@/lib/structured-agent-session-launch-label'
+import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 
-/** Why a paired chat's files can't upload yet: its host has not created the chat. */
 function nativeChatSessionAttachmentNotReadyNotice(agent: AgentType, starting: boolean): string {
   const label = structuredAgentLabel(agent)
   return starting
@@ -27,29 +30,60 @@ function nativeChatSessionAttachmentNotReadyNotice(agent: AgentType, starting: b
       )
 }
 
-/** What the composer of a structured chat sends, picks and runs through, from the chat's controller. */
+function nativeChatForkCommand(
+  fork: NativeChatPaneFork | undefined,
+  isWorking: boolean
+): NativeChatStructuredComposerTransport['fork'] {
+  // Offered once the host and agent confirm they can fork, as the response action is enabled.
+  if (fork?.support.kind !== 'known') {
+    return undefined
+  }
+  return {
+    run: () => {
+      if (isWorking) {
+        return translate(
+          'components.native-chat.fork.commandWorking',
+          'Wait for the response to finish, then fork.'
+        )
+      }
+      const outcome = fork.forkLatest()
+      return outcome === 'none'
+        ? translate(
+            'components.native-chat.fork.commandNothing',
+            'There’s no response to fork yet.'
+          )
+        : outcome === 'pending'
+          ? translate('components.native-chat.fork.pending', 'Forking this chat…')
+          : null
+    }
+  }
+}
+
 export function useNativeChatStructuredComposerTransport(args: {
   props: Pick<NativeChatStructuredViewProps, 'agent' | 'sessionId' | 'target'>
   controller: ReturnType<typeof useStructuredAgentSession>
+  /** The session's fork, run by `/fork`. */
+  fork: NativeChatPaneFork | undefined
   /** Sends now, restarts a failed start with the message, or refuses while the chat starts. */
   sendThroughLaunch: (
     text: string,
-    withImages: boolean,
+    requiresSession: boolean,
     send: () => boolean | 'queued'
   ) => boolean | 'queued'
-  /** The chat is starting: it takes no send yet. */
   starting: boolean
   transportEnabled: boolean
   worktreeId: string | undefined
   optionPickerRequest: NativeChatOptionPickerRequest | null
   setOptionPickerRequest: Dispatch<SetStateAction<NativeChatOptionPickerRequest | null>>
   onError: NativeChatStructuredComposerTransport['onError']
-  onSubmitted: () => void
-  /** Present while this chat's host may not take a turn; Send is held and a send refused. */
+  reveal: { revealLatest: () => void; captureRevealLatest: () => () => void }
+  /** Host reason for refusing turns and holding Send. */
   sendBlockedReason?: string | null
 }): NativeChatStructuredComposerTransport {
-  const { props, controller, sendThroughLaunch, starting, worktreeId, optionPickerRequest } = args
-  const { setOptionPickerRequest, onError, onSubmitted } = args
+  const { props, controller, fork, sendThroughLaunch, starting, worktreeId, optionPickerRequest } =
+    args
+  const { setOptionPickerRequest, onError } = args
+  const { revealLatest: onSubmitted, captureRevealLatest: captureAdmittedReveal } = args.reveal
   const { transportEnabled } = args
   const sendBlockedReason = args.sendBlockedReason ?? null
   const acceptsImages = useStructuredAgentAcceptsImages(
@@ -59,25 +93,45 @@ export function useNativeChatStructuredComposerTransport(args: {
   )
   return useMemo((): NativeChatStructuredComposerTransport => {
     const threadGoal = controller.threadGoal
-    const setThreadGoalObjective = threadGoal?.hostChanges
-      ? (objective: string) =>
-          sendBlockedReason === null
-            ? threadGoal.change({ kind: 'set', objective })
+    // A held host takes no turn; pausing or clearing a goal starts none.
+    const changeThreadGoal = threadGoal?.hostChanges
+      ? (change: AgentSessionThreadGoalChange) =>
+          sendBlockedReason === null ||
+          change.kind === 'clear' ||
+          (change.kind === 'status' && change.status === 'paused')
+            ? threadGoal.change(change)
             : Promise.resolve(false)
       : null
     return {
+      accountUsage:
+        controller.accountUsage === true
+          ? {
+              open: () =>
+                openNativeChatAccountUsageModal({
+                  sessionId: props.sessionId,
+                  target: props.target
+                })
+            }
+          : undefined,
+      fork: nativeChatForkCommand(fork, controller.isWorking),
+      capturePresentation: controller.capturePresentation,
       send: (text, attachments, ...request) =>
         sendBlockedReason === null &&
-        sendThroughLaunch(text, attachments.length > 0, () =>
-          controller.send(
-            text,
-            attachments.map(({ path, connectionId }) => ({
-              path,
-              previewUri: path,
-              ...(connectionId ? { connectionId } : {})
-            })),
-            ...request
-          )
+        sendThroughLaunch(
+          text,
+          attachments.length > 0 ||
+            request[0]?.prepareAttachments !== undefined ||
+            Boolean(request[0]?.skills?.length),
+          () =>
+            controller.send(
+              text,
+              attachments.map(({ path, connectionId }) => ({
+                path,
+                previewUri: path,
+                ...(connectionId ? { connectionId } : {})
+              })),
+              ...request
+            )
         ),
       dispatchCommand: (text: string) =>
         dispatchStructuredAgentSessionComposerCommand(text, {
@@ -88,24 +142,36 @@ export function useNativeChatStructuredComposerTransport(args: {
             return true
           },
           setOption: controller.setStructuredOption,
+          sessionCommands: controller.sessionCommands,
           conversationCommands: controller.conversationCommands,
+          compactInstructions: controller.compactInstructions,
           runConversationCommand: controller.runConversationCommand,
-          ...(setThreadGoalObjective ? { setThreadGoalObjective } : {})
-        }),
-      ...(setThreadGoalObjective ? { threadGoal: { setObjective: setThreadGoalObjective } } : {}),
+          ...(changeThreadGoal ? { changeThreadGoal } : {})
+        }).then(localizeStructuredComposerOutcome),
+      ...(changeThreadGoal
+        ? {
+            threadGoal: {
+              setObjective: (objective: string) => changeThreadGoal({ kind: 'set', objective })
+            }
+          }
+        : {}),
       sendOut: controller.sendOut || starting,
+      sendFollowUp: controller.sendFollowUp,
       ...(sendBlockedReason !== null ? { sendBlockedReason } : {}),
       optionsSurface: controller.optionSurface,
       conversationCommands: controller.conversationCommands,
+      compactInstructions: controller.compactInstructions,
       optionSnapshot: controller.optionSnapshot,
       optionPickerRequest,
       sessionCommands: controller.sessionCommands,
       refreshCommands: controller.refreshCommands,
+      setCommandsMenuOpen: controller.setCommandsMenuOpen,
       acceptsImages,
       contextUsage: controller.contextUsage,
       worktreeId,
       onError,
       onSubmitted,
+      captureAdmittedReveal,
       runtime: props.target.kind === 'local' ? 'local' : 'remote',
       sessionId: props.sessionId,
       runtimeEnvironmentId:
@@ -120,9 +186,11 @@ export function useNativeChatStructuredComposerTransport(args: {
   }, [
     acceptsImages,
     controller,
+    fork,
     worktreeId,
     onError,
     onSubmitted,
+    captureAdmittedReveal,
     optionPickerRequest,
     props.agent,
     props.sessionId,
