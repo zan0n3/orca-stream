@@ -29,6 +29,7 @@ import { publishDaemonPidFile } from './daemon-spawner'
 import { isNativePtyException } from './daemon-native-pty-exception'
 import { startDaemonScopeDeathWatch } from './daemon-scope-death-watch'
 import { isWindowsProcessTableAvailable } from '../windows/windows-process-table'
+import { closeInheritedTcpListeners } from './daemon-inherited-listener-cleanup'
 
 export type ParsedDaemonArgs = {
   socketPath: string
@@ -117,6 +118,8 @@ async function main(): Promise<void> {
   // process.stderr — with no listener that becomes an unhandled error that kills
   // an otherwise healthy detached daemon. Swallow it: stderr is diagnostic only.
   process.stderr.on('error', () => {})
+  // Why first: before any PTY spawns, so no terminal child inherits main's CDP listen socket.
+  closeInheritedTcpListeners()
 
   const {
     socketPath,

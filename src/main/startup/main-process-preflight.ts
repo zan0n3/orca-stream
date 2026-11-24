@@ -38,6 +38,7 @@ import { enableRendererHeapHeadroom } from './renderer-heap-headroom'
 import { configureLinuxDevShmUsage } from './linux-dev-shm-policy'
 import { isStartupDiagnosticsEnabled, logStartupDiagnostic } from './startup-diagnostics'
 import { startEventLoopStallProbe } from './event-loop-stall-probe'
+import { rebindDevInspectorWhenFree } from './dev-inspector-rebind'
 import {
   isMainThreadDiagnosticsEnabled,
   recordSubprocessSpawn,
@@ -207,6 +208,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   // it can only reach the main-process guard and breadcrumb store once this is registered.
   installMainProcessTreeKillGate()
   const isDev = is.dev
+  rebindDevInspectorWhenFree(isDev, process.argv)
   configureDevUserDataPath(isDev)
   configureOrcaUserDataPathEnv()
   // Why these four lines are one step (#16761): the two above decide where userData lives, and
