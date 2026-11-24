@@ -35,6 +35,7 @@ body.blurred #privacy { background: var(--live); border-color: var(--live); colo
 #messages { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 18px; }
 .msg { padding: 3px 0; overflow-wrap: anywhere; }
 .msg .name { font-weight: 700; }
+.plat { display: inline-block; margin-right: 6px; padding: 1px 5px; border-radius: 3px; font: 800 11px/1.4 system-ui, sans-serif; vertical-align: 2px; color: #fff; background: #ff0033; }
 .msg.action .text { font-style: italic; }
 .msg.assistant .text { color: var(--callout-note); }
 .empty { color: var(--muted); text-align: center; padding-top: 24px; font-size: 15px; }
@@ -127,6 +128,7 @@ const SCRIPT = `
       if (shown.has(message.id)) continue
       const row = el('div', message.isAction ? 'msg action' : 'msg')
       if (message.name.toLowerCase() === channel?.toLowerCase() && message.text.startsWith(${JSON.stringify(TWITCH_CHAT_ASSISTANT_PREFIX)})) row.classList.add('assistant')
+      if (message.platform === 'youtube') row.append(el('span', 'plat', 'YT'))
       const name = el('span', 'name', message.name)
       name.style.color = readable(message.color)
       row.append(name, el('span', 'text', message.isAction ? ' ' + message.text : ': ' + message.text))
@@ -278,7 +280,7 @@ export function renderStreamChatDashboardPage(): string {
 </header>
 <div id="layout">
   <section id="chat-col">
-    <div id="messages" role="log" aria-label="Twitch chat messages"></div>
+    <div id="messages" role="log" aria-label="Chat messages"></div>
     <button id="jump" type="button" hidden>Jump to latest</button>
     <form id="composer" autocomplete="off">
       <div id="composer-status" role="alert"></div>

@@ -9,6 +9,7 @@ import type { TwitchChatSnapshot } from '../../shared/twitch-chat-types'
 import {
   buildStreamOverlayUrl,
   normalizeStreamOverlayPort,
+  type StreamDeskDashboard,
   type StreamOverlayPage,
   type StreamOverlayStatus
 } from '../../shared/stream-overlay'
@@ -28,6 +29,8 @@ import {
   subscribeTwitchChatSnapshots,
   subscribeTwitchStreamStats
 } from './twitch-chat'
+import { getYouTubeChatMessages, subscribeYouTubeChatMessages } from './youtube-chat'
+import { mergeYouTubeIntoChatPayload } from '../stream-overlay/stream-overlay-youtube-merge'
 
 const OVERLAY_CHAT_MESSAGE_LIMIT = 50
 const AGENT_PUBLISH_THROTTLE_MS = 250
@@ -60,6 +63,15 @@ function toChatPayload(snapshot: TwitchChatSnapshot | null): StreamOverlayChatPa
   }
 }
 
+function toCombinedChatPayload(snapshot: TwitchChatSnapshot | null): StreamOverlayChatPayload {
+  return mergeYouTubeIntoChatPayload(
+    toChatPayload(snapshot),
+    snapshot?.messages ?? [],
+    getYouTubeChatMessages(),
+    OVERLAY_CHAT_MESSAGE_LIMIT
+  )
+}
+
 function getAgentsPayload(): { agents: ReturnType<typeof projectStreamOverlayAgents> } {
   return { agents: projectStreamOverlayAgents(agentHookServer.getStatusSnapshot(), Date.now()) }
 }
@@ -90,12 +102,16 @@ function writePrivacyUrlFile(status: StreamOverlayStatus, token: string | undefi
   }
 }
 
-function broadcastStatus(status: StreamOverlayStatus): void {
+function broadcast(channel: string, payload: unknown): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
-      window.webContents.send('streamOverlay:statusChanged', status)
+      window.webContents.send(channel, payload)
     }
   }
+}
+
+function getDashboard(): StreamDeskDashboard {
+  return { stats: getTwitchStreamStats(), agents: getAgentsPayload().agents }
 }
 
 function applySettings(store: Store, overlay: StreamOverlayServer, settings: GlobalSettings): void {
@@ -119,17 +135,22 @@ function applySettings(store: Store, overlay: StreamOverlayServer, settings: Glo
 export function registerStreamOverlayHandlers(store: Store): void {
   disposeStreamOverlay()
   const overlay = new StreamOverlayServer({
-    getChat: () => toChatPayload(getTwitchChatSnapshot()),
+    getChat: () => toCombinedChatPayload(getTwitchChatSnapshot()),
     getAgents: getAgentsPayload,
     getStats: () => ({ stats: getTwitchStreamStats() }),
     onPrivacy: setStreamPrivacy,
     onStreamMode: setStreamMode,
     onStatusChange: (status) => {
-      broadcastStatus(status)
+      broadcast('streamOverlay:statusChanged', status)
       writePrivacyUrlFile(status, store.getSettings().streamOverlayToken)
     }
   })
 
+  // Why both: OBS browser sources read the overlay server; the stream desk window reads IPC.
+  const publishAgents = (): void => {
+    overlay.publishAgents(getAgentsPayload())
+    broadcast('streamOverlay:dashboardChanged', getDashboard())
+  }
   let agentTimer: ReturnType<typeof setTimeout> | null = null
   const publishAgentsSoon = (): void => {
     if (agentTimer) {
@@ -137,20 +158,23 @@ export function registerStreamOverlayHandlers(store: Store): void {
     }
     agentTimer = setTimeout(() => {
       agentTimer = null
-      overlay.publishAgents(getAgentsPayload())
+      publishAgents()
     }, AGENT_PUBLISH_THROTTLE_MS)
     agentTimer.unref?.()
   }
-  const refreshTimer = setInterval(
-    () => overlay.publishAgents(getAgentsPayload()),
-    AGENT_REFRESH_MS
-  )
+  const refreshTimer = setInterval(publishAgents, AGENT_REFRESH_MS)
   refreshTimer.unref?.()
 
   const unsubscribeChat = subscribeTwitchChatSnapshots((snapshot) =>
-    overlay.publishChat(toChatPayload(snapshot))
+    overlay.publishChat(toCombinedChatPayload(snapshot))
   )
-  const unsubscribeStats = subscribeTwitchStreamStats((stats) => overlay.publishStats({ stats }))
+  const unsubscribeYouTube = subscribeYouTubeChatMessages(() =>
+    overlay.publishChat(toCombinedChatPayload(getTwitchChatSnapshot()))
+  )
+  const unsubscribeStats = subscribeTwitchStreamStats((stats) => {
+    overlay.publishStats({ stats })
+    broadcast('streamOverlay:dashboardChanged', getDashboard())
+  })
   const unsubscribeAgents = agentHookServer.subscribeStatusChanges(publishAgentsSoon)
   const unsubscribeSettings = store.onSettingsChanged((updates, settings) => {
     if (
@@ -172,10 +196,13 @@ export function registerStreamOverlayHandlers(store: Store): void {
   }
 
   ipcMain.removeHandler('streamOverlay:getStatus')
+  ipcMain.removeHandler('streamOverlay:getDashboard')
   ipcMain.handle('streamOverlay:getStatus', (): StreamOverlayStatus => overlay.getStatus())
+  ipcMain.handle('streamOverlay:getDashboard', (): StreamDeskDashboard => getDashboard())
 
   teardown = () => {
     unsubscribeChat()
+    unsubscribeYouTube()
     unsubscribeStats()
     unsubscribeAgents()
     unsubscribeSettings()

@@ -1,0 +1,189 @@
+import React from 'react'
+import { Circle, Loader2, MonitorPlay, Radio } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { translate } from '@/i18n/i18n'
+import { streamHealth, type StreamPreviewState } from '../../../../shared/stream-preview'
+import { formatBitrate, formatPercent, formatTimecode } from './stream-desk-format'
+import { useStreamPreview } from './use-stream-desk-data'
+
+// Why: frames arrive ~4/s; older than this means OBS stopped answering screenshots.
+const STALE_FRAME_MS = 3000
+
+function healthLabel(health: ReturnType<typeof streamHealth>): string {
+  switch (health) {
+    case 'good':
+      return translate('auto.components.streamDesk.healthGood', 'Healthy')
+    case 'warn':
+      return translate('auto.components.streamDesk.healthWarn', 'Some dropped frames')
+    case 'bad':
+      return translate('auto.components.streamDesk.healthBad', 'Unstable connection')
+    case 'offline':
+      return translate('auto.components.streamDesk.healthOffline', 'Not streaming')
+  }
+}
+
+function Metric({
+  label,
+  value,
+  tone
+}: {
+  label: string
+  value: string
+  tone?: 'warn' | 'bad'
+}): React.JSX.Element {
+  return (
+    <div className="bg-card px-3 py-2.5">
+      <div
+        className={cn(
+          'text-lg font-semibold tabular-nums',
+          tone === 'warn' && 'text-status-warning',
+          tone === 'bad' && 'text-destructive'
+        )}
+      >
+        {value}
+      </div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+    </div>
+  )
+}
+
+function rateTone(part: number, total: number): 'warn' | 'bad' | undefined {
+  const rate = total > 0 ? part / total : 0
+  return rate >= 0.05 ? 'bad' : rate >= 0.01 ? 'warn' : undefined
+}
+
+function StreamMetrics({ state }: { state: StreamPreviewState }): React.JSX.Element {
+  const health = streamHealth(state)
+  return (
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3">
+      <Metric
+        label={translate('auto.components.streamDesk.health', 'Stream health')}
+        value={healthLabel(health)}
+        tone={health === 'bad' ? 'bad' : health === 'warn' ? 'warn' : undefined}
+      />
+      <Metric
+        label={translate('auto.components.streamDesk.bitrate', 'Bitrate')}
+        value={formatBitrate(state.kbps)}
+      />
+      <Metric
+        label={translate('auto.components.streamDesk.dropped', 'Dropped (network)')}
+        value={`${state.droppedFrames.toLocaleString()} · ${formatPercent(state.droppedFrames, state.totalFrames)}`}
+        tone={rateTone(state.droppedFrames, state.totalFrames)}
+      />
+      <Metric
+        label={translate('auto.components.streamDesk.fps', 'FPS')}
+        value={state.fps === null ? '–' : state.fps.toFixed(0)}
+      />
+      <Metric
+        label={translate('auto.components.streamDesk.cpu', 'OBS CPU')}
+        value={state.cpuPercent === null ? '–' : `${state.cpuPercent}%`}
+      />
+      <Metric
+        label={translate('auto.components.streamDesk.skipped', 'Skipped (render · encoder)')}
+        value={`${state.renderSkippedFrames.toLocaleString()} · ${state.encoderSkippedFrames.toLocaleString()}`}
+        tone={state.encoderSkippedFrames > 0 || state.renderSkippedFrames > 0 ? 'warn' : undefined}
+      />
+    </div>
+  )
+}
+
+/** Stream tab: what viewers see right now (OBS program output), output health and scene switching. */
+export function StreamDeskPreviewTab({ now }: { now: number }): React.JSX.Element {
+  const { state, frame, available, setScene } = useStreamPreview()
+  const stale = frame !== null && now - frame.capturedAt > STALE_FRAME_MS
+  return (
+    <div className="scrollbar-sleek h-full space-y-4 overflow-y-auto p-4">
+      <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-border bg-muted">
+        {frame ? (
+          <img
+            src={frame.dataUrl}
+            alt={translate('auto.components.streamDesk.previewAlt', 'What viewers see on stream')}
+            className={cn('size-full object-contain', stale && 'opacity-50')}
+            draggable={false}
+          />
+        ) : (
+          <div className="flex size-full flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground">
+            {state.connected || !available ? (
+              <MonitorPlay className="size-6 opacity-60" />
+            ) : (
+              <Loader2 className="size-5 animate-spin" />
+            )}
+            <span>
+              {!available
+                ? translate(
+                    'auto.components.streamDesk.restartNeeded',
+                    'Restart Orca to turn on the stream preview.'
+                  )
+                : state.connected
+                  ? translate('auto.components.streamDesk.noFrame', 'Waiting for the first frame…')
+                  : translate(
+                      'auto.components.streamDesk.waitingObs',
+                      'Waiting for OBS. Open OBS (or press Go live); this tab connects by itself.'
+                    )}
+            </span>
+            {state.error ? <span className="text-xs">{state.error}</span> : null}
+          </div>
+        )}
+        <div className="absolute top-2 left-2 flex items-center gap-1.5">
+          {state.streaming ? (
+            <Badge variant="destructive">
+              <Radio className="size-3" />
+              {translate('auto.components.streamDesk.live', 'LIVE')}
+              <span className="font-normal tabular-nums">{formatTimecode(state.timecode)}</span>
+            </Badge>
+          ) : null}
+          {state.recording ? (
+            <Badge variant="secondary">
+              <Circle className="size-2.5 fill-destructive text-destructive" />
+              {translate('auto.components.streamDesk.recording', 'REC')}
+            </Badge>
+          ) : null}
+          {state.reconnecting ? (
+            <Badge variant="secondary">
+              {translate('auto.components.streamDesk.reconnecting', 'Reconnecting…')}
+            </Badge>
+          ) : null}
+          {stale ? (
+            <Badge variant="secondary">
+              {translate('auto.components.streamDesk.previewPaused', 'Preview paused')}
+            </Badge>
+          ) : null}
+        </div>
+      </div>
+
+      {state.connected ? <StreamMetrics state={state} /> : null}
+
+      {state.scenes.length > 0 ? (
+        <section className="space-y-2">
+          <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            {state.streaming
+              ? translate(
+                  'auto.components.streamDesk.scenesLive',
+                  'Scenes · switching goes out live'
+                )
+              : translate('auto.components.streamDesk.scenes', 'Scenes')}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {state.scenes.map((scene) => (
+              <Button
+                key={scene}
+                size="sm"
+                variant={scene === state.scene ? 'secondary' : 'outline'}
+                aria-pressed={scene === state.scene}
+                onClick={() => {
+                  if (scene !== state.scene) {
+                    void setScene(scene).catch(() => {})
+                  }
+                }}
+              >
+                {scene}
+              </Button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  )
+}

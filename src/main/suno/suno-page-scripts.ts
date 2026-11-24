@@ -31,6 +31,8 @@ const PAGE_HELPERS = String.raw`
     while (row && row.querySelectorAll('[aria-label="More options"]').length !== 1) row = row.parentElement
     return row
   }
+  // Why visible only: Suno keeps hidden cookie-consent dialogs in the DOM, which shadowed the download dialog.
+  const openDialog = () => [...document.querySelectorAll('[role=dialog]')].find((el) => el.getBoundingClientRect().width > 0) ?? null
   const clipIds = () => [...new Set([...document.querySelectorAll('a[href^="/song/"]')].map((a) => a.getAttribute('href').slice(6)))]
 `
 
@@ -58,13 +60,28 @@ export function fillAndCreateScript(draft: {
       await waitFor(() => editor() && editor().innerText.trim() === '', 5000, 'an empty lyrics editor')
     }
     const lyrics = editor()
-    // Empty lyrics make Suno generate an instrumental.
-    if (draft.lyrics.trim()) {
+    // Empty lyrics make Suno generate an instrumental, so a lyrics draft must land before Create.
+    // Why the editor state, not a synthetic paste: Lexical drops the paste while the window lacks focus.
+    const wanted = draft.lyrics.trim()
+    const lexical = lyrics.__lexicalEditor
+    if (lexical) {
+      const children = []
+      wanted.split('\n').forEach((line, index) => {
+        if (index > 0) children.push({ type: 'linebreak', version: 1 })
+        if (line) children.push({ detail: 0, format: 0, mode: 'normal', style: '', text: line, type: 'text', version: 1 })
+      })
+      const root = lexical.getEditorState().toJSON().root
+      const paragraph = { children, direction: null, format: '', indent: 0, type: 'paragraph', version: 1, textFormat: 0, textStyle: '' }
+      lexical.setEditorState(lexical.parseEditorState({ root: { ...root, children: [paragraph] } }))
+    } else if (wanted) {
       lyrics.focus()
       const data = new DataTransfer()
-      data.setData('text/plain', draft.lyrics)
+      data.setData('text/plain', wanted)
       lyrics.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
     }
+    // Why drop all whitespace and read textContent: a hidden tab's innerText loses the line breaks.
+    const squash = (text) => text.replace(/\s+/g, '')
+    await waitFor(() => squash(lyrics.textContent) === squash(wanted), 5000, wanted ? 'the lyrics in the editor' : 'an empty lyrics editor')
     let form = lyrics
     while (form && !(form.querySelector('textarea[maxlength="1000"]') && form.querySelector('input[placeholder^="Song Title"]'))) {
       form = form.parentElement
@@ -81,6 +98,12 @@ export function fillAndCreateScript(draft: {
     return before
   })()`
 }
+
+/** True while a visible dialog (the download one) is still open. */
+export const DIALOG_OPEN_SCRIPT = String.raw`(() => {
+  ${PAGE_HELPERS}
+  return openDialog() !== null
+})()`
 
 /** Lists clips on the page as { id, title, duration } (duration is "" until generated). */
 export const LIST_CLIPS_SCRIPT = String.raw`(() => {
@@ -110,7 +133,7 @@ export function togglePlayScript(id: string): string {
 export function downloadMp3Script(id: string): string {
   return String.raw`(async () => {
     ${PAGE_HELPERS}
-    const dialog = () => document.querySelector('[role=dialog]')
+    const dialog = openDialog
     // A dialog left open by an earlier attempt would swallow the clicks below.
     const leftover = dialog() && dialog().querySelector('[aria-label="Close"]')
     if (leftover) {
@@ -125,7 +148,8 @@ export function downloadMp3Script(id: string): string {
     // Why check first: formats are toggles and Suno remembers the last one, so pressing a ticked MP3 unticks it.
     if (!mp3.querySelector('svg')) press(mp3)
     const unlock = await waitFor(() => {
-      const button = dialog() && byText('button', 'Unlock & Download', dialog())
+      // An already unlocked song shows plain "Download" (free to re-download).
+      const button = dialog() && (byText('button', 'Unlock & Download', dialog()) ?? byText('button', 'Download', dialog()))
       return button && !button.disabled && mp3.querySelector('svg') ? button : null
     }, 15000, 'an enabled Unlock & Download button').catch(() => null)
     if (!unlock) return null

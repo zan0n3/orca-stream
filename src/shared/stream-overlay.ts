@@ -1,4 +1,5 @@
 import type { AgentStatusState } from './agent-status-types'
+import type { TwitchStreamStats } from './twitch-chat-types'
 
 export const DEFAULT_STREAM_OVERLAY_PORT = 47_320
 export const STREAM_OVERLAY_PAGES = ['chat', 'agents'] as const
@@ -13,12 +14,20 @@ export type StreamOverlayAgent = {
   since: number
 }
 
+/** Stream stats and agent rows for the stream desk window's Chat tab (same data the overlay pages get). */
+export type StreamDeskDashboard = {
+  stats: TwitchStreamStats | null
+  agents: StreamOverlayAgent[]
+}
+
 export type StreamOverlayChatMessage = {
   id: string
   name: string
   text: string
   isAction: boolean
   color: string | null
+  /** Absent on payloads from before YouTube chat; overlays mark YouTube messages. */
+  platform?: 'twitch' | 'youtube'
 }
 
 export type StreamOverlayStatus =

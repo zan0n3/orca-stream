@@ -55,6 +55,7 @@ import { registerStreamModeHandlers } from '../stream-mode'
 import { registerStreamPrivacyHandlers } from '../stream-privacy'
 import { registerSunoMusicHandlers } from '../suno-music'
 import { registerStreamAudioHandlers } from '../stream-audio'
+import { registerStreamPreviewHandlers } from '../stream-preview'
 import { registerPluginHandlers } from '../plugins'
 import { registerUIHandlers, setTrustedUIRendererWebContentsId } from '../ui'
 import { registerEmulatorFrameStreamHandlers } from '../emulator-frame-stream'
@@ -219,6 +220,7 @@ export function registerCoreHandlers(
   registerStreamPrivacyHandlers()
   registerSunoMusicHandlers()
   registerStreamAudioHandlers()
+  registerStreamPreviewHandlers()
   registerSessionHandlers(store, runtime)
   registerUIHandlers(store, { isDashboardPopoutRenderer })
   registerEmulatorFrameStreamHandlers()

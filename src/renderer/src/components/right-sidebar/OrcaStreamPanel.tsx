@@ -1,7 +1,9 @@
 import React, { useState } from 'react'
-import { Loader2, MessageSquare, Music, Volume2 } from 'lucide-react'
+import { AppWindow, Loader2, MessageSquare, Music, Volume2 } from 'lucide-react'
 import { useAppStore } from '@/store'
+import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { translate } from '@/i18n/i18n'
 import { normalizeTwitchChannel } from '../../../../shared/twitch-chat-channel'
 import { StreamModeButton, StreamModeHookError } from './StreamModeButton'
@@ -15,6 +17,34 @@ type StreamPanelTab = 'chat' | 'suno' | 'audio'
 
 // Why module-level: the sidebar unmounts panels on tab switch; coming back should land on the same tab.
 let lastStreamPanelTab: StreamPanelTab = 'chat'
+
+function OpenStreamDeskButton(): React.JSX.Element | null {
+  const label = translate(
+    'auto.components.right.sidebar.OrcaStreamPanel.openDesk',
+    'Open stream desk'
+  )
+  // Why guard: a renderer hot reload can run before the main process has this API.
+  if (!window.api.streamMode.openDesk) {
+    return null
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={label}
+          onClick={() => void window.api.streamMode.openDesk()}
+        >
+          <AppWindow />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
 
 function StreamControlsBar(): React.JSX.Element {
   const rawChannel = useAppStore((s) => s.settings?.twitchChatChannel ?? '')
@@ -35,6 +65,7 @@ function StreamControlsBar(): React.JSX.Element {
             {statusLabel(status)}
           </span>
         ) : null}
+        <OpenStreamDeskButton />
         <StreamPrivacyButton />
         <StreamModeButton />
       </span>

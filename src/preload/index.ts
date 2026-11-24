@@ -35,6 +35,8 @@ import { twitchChatApi } from './api/twitch-chat-bridge'
 import { streamModeApi, streamOverlayApi, streamPrivacyApi } from './api/stream-overlay-bridge'
 import { sunoMusicApi } from './api/suno-music-bridge'
 import { streamAudioApi } from './api/stream-audio-bridge'
+import { streamPreviewApi } from './api/stream-preview-bridge'
+import { youtubeChatApi } from './api/youtube-chat-bridge'
 import { localhostWorktreeLabelsApi } from './api/localhost-worktree-labels-bridge'
 import { keybindingsApi } from './api/keybindings-bridge'
 import { codexAccountsApi } from './api/codex-accounts-bridge'
@@ -141,6 +143,8 @@ const api = {
   streamPrivacy: streamPrivacyApi,
   sunoMusic: sunoMusicApi,
   streamAudio: streamAudioApi,
+  streamPreview: streamPreviewApi,
+  youtubeChat: youtubeChatApi,
   localhostWorktreeLabels: localhostWorktreeLabelsApi,
   keybindings: keybindingsApi,
   codexAccounts: codexAccountsApi,

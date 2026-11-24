@@ -1,14 +1,10 @@
 import {
   TWITCH_CHAT_MAX_MESSAGE_LENGTH,
   type TwitchChatAuthState,
-  type TwitchChatSendResult,
-  type TwitchStreamStats
+  type TwitchChatSendResult
 } from '../../shared/twitch-chat-types'
 import {
   TwitchApiError,
-  getTwitchChatters,
-  getTwitchFollowerCount,
-  getTwitchLiveStream,
   getTwitchUserId,
   pollTwitchDeviceToken,
   refreshTwitchToken,
@@ -29,6 +25,12 @@ export type StoredTwitchAuth = {
   expiresAt: number
   login: string
   userId: string
+}
+
+export type TwitchChannelContext = {
+  auth: StoredTwitchAuth
+  channel: string
+  broadcasterId: string
 }
 
 export type TwitchAuthStore = {
@@ -136,13 +138,8 @@ export class TwitchChatSender {
     if (!this.auth) {
       return { ok: false, error: 'Sign in to Twitch in Orca settings to chat.' }
     }
-    const channel = this.options.getChannel()
-    if (!channel) {
-      return { ok: false, error: 'Set a Twitch channel first.' }
-    }
     try {
-      await this.withFreshToken(async (auth) => {
-        const broadcasterId = await this.resolveBroadcasterId(auth, channel)
+      await this.withChannel(async ({ auth, broadcasterId }) => {
         await sendTwitchChatMessage(
           this.options.fetch,
           {
@@ -160,39 +157,20 @@ export class TwitchChatSender {
     }
   }
 
-  /** Null when signed out or no channel is set; throws when Twitch cannot be read. */
-  async fetchStats(): Promise<TwitchStreamStats | null> {
+  /** Signed in with a channel set, so withChannel can run. */
+  hasChannelAccess(): boolean {
+    return this.auth !== null && this.options.getChannel() !== null
+  }
+
+  /** Runs `work` as the signed-in user against the configured channel, refreshing the token as needed. */
+  withChannel<T>(work: (ctx: TwitchChannelContext) => Promise<T>): Promise<T> {
     const channel = this.options.getChannel()
-    if (!this.auth || !channel) {
-      return null
+    if (!channel) {
+      return Promise.reject(new Error('Set a Twitch channel first.'))
     }
-    return this.withFreshToken(async (auth) => {
-      const broadcasterId = await this.resolveBroadcasterId(auth, channel)
-      const helix = { clientId: auth.clientId, accessToken: auth.accessToken }
-      // Why settled: followers/chatters need moderator rights on someone else's channel; still show the rest.
-      const [stream, followers, chatters] = await Promise.allSettled([
-        getTwitchLiveStream(this.options.fetch, helix, broadcasterId),
-        getTwitchFollowerCount(this.options.fetch, helix, broadcasterId),
-        getTwitchChatters(this.options.fetch, helix, broadcasterId, auth.userId)
-      ])
-      if (stream.status === 'rejected') {
-        throw stream.reason
-      }
-      const live = stream.value
-      const chatterList = chatters.status === 'fulfilled' ? chatters.value : null
-      return {
-        channel,
-        live: live !== null,
-        viewerCount: live?.viewerCount ?? null,
-        startedAt: live?.startedAt ?? null,
-        title: live?.title ?? null,
-        category: live?.category ?? null,
-        followerCount: followers.status === 'fulfilled' ? followers.value : null,
-        chatterCount: chatterList?.total ?? null,
-        chatters: chatterList?.logins ?? null,
-        updatedAt: this.now()
-      }
-    })
+    return this.withFreshToken(async (auth) =>
+      work({ auth, channel, broadcasterId: await this.resolveBroadcasterId(auth, channel) })
+    )
   }
 
   private async pollSignIn(
@@ -247,7 +225,12 @@ export class TwitchChatSender {
       return await work(auth)
     } catch (error) {
       // Why: Twitch can revoke a token before its stated expiry (password change, app disconnect).
-      if (error instanceof TwitchApiError && error.status === 401) {
+      // Why not a missing scope: refreshing keeps the old scopes, so a retry would fail the same way.
+      if (
+        error instanceof TwitchApiError &&
+        error.status === 401 &&
+        !/missing scope/i.test(error.message)
+      ) {
         return work(await this.currentAuth(true))
       }
       throw error

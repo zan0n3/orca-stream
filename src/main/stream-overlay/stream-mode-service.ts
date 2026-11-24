@@ -15,7 +15,7 @@ type StreamModeServiceOptions = {
   /** Turns on Twitch chat and the overlay server; idempotent. */
   enableStreamFeatures: () => void
   getOverlayUrl: (page: StreamOverlayPage, query?: string) => string | null
-  openChatWindow: (url: string) => BrowserWindow
+  openChatWindow: () => BrowserWindow
   onChange: (state: StreamModeState) => void
   platform?: NodeJS.Platform
   now?: () => number
@@ -88,10 +88,10 @@ export class StreamModeService {
       }
       this.options.enableStreamFeatures()
       this.setState({ active: true, startedAt: this.now(), hookError: null })
-      const chatUrl = await this.waitForOverlayUrl('chat', '&reader=1')
-      if (chatUrl && this.state.active) {
-        this.openChat(chatUrl)
+      if (this.state.active) {
+        this.ensureDesk()
       }
+      const chatUrl = await this.waitForOverlayUrl('chat', '&reader=1')
       const hookError = await this.runHook('stream-start', chatUrl)
       if (this.state.active) {
         this.setState({ ...this.state, hookError })
@@ -134,11 +134,21 @@ export class StreamModeService {
     }
   }
 
-  private openChat(url: string): void {
+  /** Opens the stream desk window (chat, Suno, audio, preview), or focuses it if already open. */
+  openDesk(): void {
+    if (this.chatWindow && !this.chatWindow.isDestroyed()) {
+      this.chatWindow.focus()
+      return
+    }
+    this.ensureDesk()
+  }
+
+  // Why no focus: going live from the main screen must not yank focus to the chat screen.
+  private ensureDesk(): void {
     if (this.chatWindow && !this.chatWindow.isDestroyed()) {
       return
     }
-    const window = this.options.openChatWindow(url)
+    const window = this.options.openChatWindow()
     this.chatWindow = window
     window.on('closed', () => {
       if (this.chatWindow === window) {

@@ -1,12 +1,15 @@
 import {
   analyzeBalance,
   analyzeMusic,
+  analyzeSuno,
   analyzeSetup,
   analyzeVoice,
   checkResult,
-  mulToDb,
+  summarizeWindow
+} from '../../shared/stream-audio-checks'
+import {
   STREAM_AUDIO_CHECK_SECONDS,
-  summarizeWindow,
+  SUNO_UNDER_VOICE_DB,
   type StreamAudioChannel,
   type StreamAudioCheckId,
   type StreamAudioCheckResult,
@@ -14,6 +17,7 @@ import {
   type StreamAudioState
 } from '../../shared/stream-audio'
 import type { ObsSession, ObsSessionOptions } from './obs-websocket-session'
+import { meterLevel, pickAudioRoles } from './stream-audio-inputs'
 import { SUNO_OBS_INPUT } from './suno-stream-player'
 
 // obs-websocket EventSubscription bits.
@@ -35,36 +39,6 @@ function stringField(value: unknown, key: string): string | null {
   }
   const field: unknown = Reflect.get(value, key)
   return typeof field === 'string' ? field : null
-}
-
-/** Turns one InputVolumeMeters entry into a post-fader peak/RMS across its channels. */
-export function meterLevel(levelsMul: unknown): StreamAudioLevel {
-  const channels = Array.isArray(levelsMul) ? levelsMul : []
-  let rms = 0
-  let peak = 0
-  for (const channel of channels) {
-    if (Array.isArray(channel)) {
-      rms = Math.max(rms, Number(channel[0]) || 0)
-      peak = Math.max(peak, Number(channel[1]) || 0)
-    }
-  }
-  return { rmsDb: mulToDb(rms), peakDb: mulToDb(peak) }
-}
-
-export function pickAudioRoles(channels: StreamAudioChannel[]): {
-  mic: string | null
-  music: string | null
-  suno: string | null
-} {
-  const names = channels.map((channel) => channel.name).filter((name) => name !== SUNO_OBS_INPUT)
-  const mic =
-    names.find((name) => /\bmic|microphone/i.test(name)) ??
-    channels.find((channel) => /input_capture|audio-input/.test(channel.kind))?.name ??
-    null
-  const music =
-    names.find((name) => /spotify/i.test(name)) ?? names.find((name) => /music/i.test(name)) ?? null
-  const suno = channels.some((channel) => channel.name === SUNO_OBS_INPUT) ? SUNO_OBS_INPUT : null
-  return { mic, music, suno }
 }
 
 /** The Audio tab's link to OBS: mixer state, live meters, fader/mute control and sound checks. */
@@ -125,12 +99,21 @@ export class StreamAudioMixer {
     }
     const mic = channel(roles.mic)
     const music = channel(roles.music)
+    const suno = channel(roles.suno)
     if ((id === 'mic' || id === 'balance') && !mic) {
       return checkResult(id, [{ status: 'fail', message: 'No microphone input found in OBS.' }])
     }
-    if ((id === 'music' || id === 'balance') && !music) {
+    if ((id === 'music' && !music) || (id === 'balance' && !music && !suno)) {
       return checkResult(id, [
         { status: 'fail', message: 'No music input (Spotify) found in OBS.' }
+      ])
+    }
+    if (id === 'suno' && !suno) {
+      return checkResult(id, [
+        {
+          status: 'warn',
+          message: `No ${SUNO_OBS_INPUT} in OBS yet. Send a song to stream from the Suno tab once, then run this while it plays.`
+        }
       ])
     }
     const samples = await this.record(STREAM_AUDIO_CHECK_SECONDS[id] * 1000)
@@ -141,7 +124,20 @@ export class StreamAudioMixer {
     if (id === 'music' && music) {
       return checkResult(id, analyzeMusic(music, window(music.name)))
     }
-    if (mic && music) {
+    if (id === 'suno' && suno) {
+      return checkResult(id, analyzeSuno(suno, window(suno.name)))
+    }
+    if (!mic) {
+      return checkResult(id, [])
+    }
+    // Why Suno first: a song sent to stream pauses Spotify, so it is what the voice competes with.
+    if (suno && window(suno.name).presence >= 0.3) {
+      return checkResult(
+        id,
+        analyzeBalance(mic, window(mic.name), suno, window(suno.name), SUNO_UNDER_VOICE_DB)
+      )
+    }
+    if (music) {
       return checkResult(id, analyzeBalance(mic, window(mic.name), music, window(music.name)))
     }
     return checkResult(id, [])

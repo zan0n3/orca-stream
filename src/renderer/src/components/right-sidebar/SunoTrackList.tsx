@@ -1,34 +1,22 @@
 import React, { useState } from 'react'
-import { FolderOpen, Headphones, Loader2, Plus, Radio, RefreshCw, Square, X } from 'lucide-react'
+import {
+  FolderOpen,
+  Headphones,
+  ListPlus,
+  Loader2,
+  Plus,
+  Radio,
+  RefreshCw,
+  Square,
+  X
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { translate } from '@/i18n/i18n'
 import type { SunoTrack } from '../../../../shared/suno-music'
+import { SunoIconAction } from './SunoIconAction'
+import { SunoStreamQueue } from './SunoStreamQueue'
 import { useSunoPreview, useSunoStream, type useSunoTracks } from './use-suno-music'
-
-function IconAction({
-  label,
-  onClick,
-  children
-}: {
-  label: string
-  onClick: () => void
-  children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-xs" aria-label={label} onClick={onClick}>
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
 
 function trackMeta(track: SunoTrack): string {
   const megabytes = (track.sizeBytes / (1024 * 1024)).toFixed(1)
@@ -46,7 +34,8 @@ export function SunoTrackList({
   const preview = useSunoPreview()
   const [link, setLink] = useState('')
   const onStream = stream.state.playing
-  const onStreamTitle = tracks.find((track) => track.fileName === onStream)?.title ?? onStream
+  const titleOf = (fileName: string): string =>
+    tracks.find((track) => track.fileName === fileName)?.title ?? fileName
 
   const sendToStream = (fileName: string): void => {
     // Why: hearing the preview and the stream copy at once is confusing.
@@ -61,13 +50,13 @@ export function SunoTrackList({
           {translate('auto.components.right.sidebar.SunoPanel.songs', 'Songs')}
         </span>
         <span className="flex items-center gap-1">
-          <IconAction
+          <SunoIconAction
             label={translate('auto.components.right.sidebar.SunoPanel.refresh', 'Refresh')}
             onClick={refresh}
           >
             <RefreshCw />
-          </IconAction>
-          <IconAction
+          </SunoIconAction>
+          <SunoIconAction
             label={translate(
               'auto.components.right.sidebar.SunoPanel.openFolder',
               'Open song folder'
@@ -75,7 +64,7 @@ export function SunoTrackList({
             onClick={() => void window.api.sunoMusic.openFolder()}
           >
             <FolderOpen />
-          </IconAction>
+          </SunoIconAction>
         </span>
       </div>
 
@@ -105,26 +94,7 @@ export function SunoTrackList({
         </Button>
       </form>
 
-      {onStream ? (
-        <div className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-xs">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <Radio className="size-3 shrink-0 text-destructive" />
-            <span className="truncate">
-              {translate(
-                'auto.components.right.sidebar.SunoPanel.onStream',
-                'On stream: {{title}}',
-                {
-                  title: onStreamTitle
-                }
-              )}
-            </span>
-          </span>
-          <Button variant="secondary" size="xs" disabled={stream.state.busy} onClick={stream.stop}>
-            <Square />
-            {translate('auto.components.right.sidebar.SunoPanel.stop', 'Stop')}
-          </Button>
-        </div>
-      ) : null}
+      <SunoStreamQueue stream={stream} titleOf={titleOf} />
       {stream.state.error ? (
         <p role="alert" className="text-xs text-destructive">
           {stream.state.error}
@@ -151,7 +121,7 @@ export function SunoTrackList({
                   <p className="truncate text-[13px] text-foreground">{track.title}</p>
                   <p className="text-[11px] text-muted-foreground">{trackMeta(track)}</p>
                 </div>
-                <IconAction
+                <SunoIconAction
                   label={
                     previewing
                       ? translate(
@@ -166,7 +136,22 @@ export function SunoTrackList({
                   onClick={() => (previewing ? preview.close() : preview.open(track.fileName))}
                 >
                   {previewing ? <X /> : <Headphones />}
-                </IconAction>
+                </SunoIconAction>
+                {stream.canQueue ? (
+                  <SunoIconAction
+                    label={translate(
+                      'auto.components.right.sidebar.SunoPanel.addToQueue',
+                      'Add to stream queue'
+                    )}
+                    disabled={stream.state.busy}
+                    onClick={() => {
+                      preview.close()
+                      stream.enqueue(track.fileName)
+                    }}
+                  >
+                    <ListPlus />
+                  </SunoIconAction>
+                ) : null}
                 {live ? (
                   <Button
                     variant="secondary"

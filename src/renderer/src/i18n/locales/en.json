@@ -14255,6 +14255,7 @@
             "sourceActionsUnavailable": "The transcript source is unavailable."
           },
           "TwitchChatPanel": {
+            "youtubeBadge": "YT",
             "connected": "Connected",
             "reconnecting": "Reconnecting…",
             "connecting": "Connecting…",
@@ -14289,7 +14290,8 @@
           "OrcaStreamPanel": {
             "chat": "Chat",
             "suno": "Suno",
-            "audio": "Audio"
+            "audio": "Audio",
+            "openDesk": "Open stream desk"
           },
           "SunoPanel": {
             "copied": "{{what}} copied",
@@ -14335,7 +14337,15 @@
             "writingInstrumental": "Writing style…",
             "instrumental": "Instrumental",
             "instrumentalNote": "Instrumental: no lyrics, so Suno makes music only.",
-            "reset": "Reset"
+            "reset": "Reset",
+            "skip": "Skip to next song",
+            "queueWaiting": "Queue paused; Spotify is back on.",
+            "playQueue": "Play queue",
+            "upNext": "Up next",
+            "moveUp": "Move up",
+            "moveDown": "Move down",
+            "removeFromQueue": "Remove from queue",
+            "addToQueue": "Add to stream queue"
           },
           "StreamAudio": {
             "mixer": "OBS mixer",
@@ -14350,8 +14360,11 @@
             "musicTitle": "Music check",
             "musicHow": "Play your StreamBeats music and stay quiet for 6 seconds.",
             "musicPrompt": "Listening to the music…",
+            "sunoTitle": "Suno check",
+            "sunoHow": "Send a song to stream from the Suno tab, then run this and stay quiet for 6 seconds.",
+            "sunoPrompt": "Listening to the Suno song…",
             "balanceTitle": "Voice + music",
-            "balanceHow": "Keep the music playing and talk for 8 seconds; your voice should sit well above it.",
+            "balanceHow": "Keep the music or a Suno song playing and talk for 8 seconds; your voice should sit above it.",
             "balancePrompt": "Talk over the music…",
             "again": "Again",
             "run": "Run",
@@ -18040,6 +18053,64 @@
         "attention": "Need you",
         "running": "Running {{value0}}",
         "filter": "Show chats"
+      },
+      "streamDesk": {
+        "tabChat": "Chat",
+        "tabSuno": "Suno",
+        "tabAudio": "Audio",
+        "tabStream": "Stream",
+        "tabYouTube": "YouTube",
+        "youtubeUnavailable": "YouTube chat is only available in the stream desk opened by Go live.",
+        "youtubeChecking": "Looking for a YouTube broadcast on the channel…",
+        "youtubeError": "Could not check YouTube: {{error}} Retrying every 30 s.",
+        "youtubeOffline": "No YouTube broadcast is live or scheduled on the channel. Checking again every 30 s.",
+        "youtubeUpcoming": "Scheduled broadcast {{id}}",
+        "youtubeLive": "Live on YouTube · {{id}}",
+        "youtubeManual": "(manual video; clear the box and Set to find it automatically)",
+        "youtubeLoading": "loading chat…",
+        "youtubeNoChat": "chat not available: {{notice}}",
+        "youtubeSignedOut": "not signed in: sign in to YouTube in Orca's browser to chat and moderate.",
+        "youtubeSignedIn": "signed in: use the message menus to moderate.",
+        "youtubeEmpty": "YouTube chat appears here once the channel has a live or scheduled broadcast.",
+        "youtubeVideoPlaceholder": "Video id or link (empty = find on channel)",
+        "youtubeVideoLabel": "YouTube video id or link",
+        "youtubeSetVideo": "Set",
+        "youtubeRecheck": "Check now",
+        "live": "LIVE",
+        "offline": "OFFLINE",
+        "noChannel": "No channel set",
+        "agentWorking": "Working",
+        "agentNeedsInput": "Needs input",
+        "agentDone": "Done",
+        "viewers": "Viewers",
+        "followers": "Followers",
+        "inChat": "In chat",
+        "liveFor": "Live for",
+        "agents": "Agents",
+        "noAgents": "No agents running.",
+        "chatters": "In chat",
+        "signInForStats": "Sign in to Twitch in Orca settings to see viewers and who is in chat.",
+        "chattersHidden": "Twitch only shares the chatter list with the broadcaster and moderators.",
+        "nobodyInChat": "Nobody is in chat yet.",
+        "healthGood": "Healthy",
+        "healthWarn": "Some dropped frames",
+        "healthBad": "Unstable connection",
+        "healthOffline": "Not streaming",
+        "health": "Stream health",
+        "bitrate": "Bitrate",
+        "dropped": "Dropped (network)",
+        "fps": "FPS",
+        "cpu": "OBS CPU",
+        "skipped": "Skipped (render · encoder)",
+        "previewAlt": "What viewers see on stream",
+        "restartNeeded": "Restart Orca to turn on the stream preview.",
+        "noFrame": "Waiting for the first frame…",
+        "waitingObs": "Waiting for OBS. Open OBS (or press Go live); this tab connects by itself.",
+        "recording": "REC",
+        "reconnecting": "Reconnecting…",
+        "previewPaused": "Preview paused",
+        "scenesLive": "Scenes · switching goes out live",
+        "scenes": "Scenes"
       }
     },
     "i18n": {
@@ -19824,5 +19895,11 @@
     "browser": "Browser",
     "editor": "Editor",
     "terminal": "Terminal"
+  },
+  "streamDesk": {
+    "recoverableError": {
+      "title": "The stream desk hit an error.",
+      "description": "The stream desk could not finish rendering. Retry to remount it, or reopen it."
+    }
   }
 }

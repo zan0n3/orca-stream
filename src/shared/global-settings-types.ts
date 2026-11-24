@@ -486,6 +486,8 @@ export type GlobalSettings = NativeChatGlobalSettings & {
   twitchChatChannel?: string
   /** Client ID of the streamer's own Twitch app (public client); needed to sign in and send chat. */
   twitchChatClientId?: string
+  /** Manual YouTube broadcast id for stream chat; empty means find it on the channel's /live page. */
+  youtubeChatVideoId?: string
   /** Experimental: pop-out Kanban dashboard for monitoring and opening agent terminals across worktrees. */
   experimentalAgentDashboardPopout?: boolean
   /** Set after the one-time legacy Agents tab introduction has been acknowledged. */

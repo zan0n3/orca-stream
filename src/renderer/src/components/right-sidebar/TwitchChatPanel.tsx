@@ -8,6 +8,8 @@ import type {
   TwitchChatConnectionStatus,
   TwitchChatMessage
 } from '../../../../shared/twitch-chat-types'
+import type { YouTubeChatMessage } from '../../../../shared/youtube-live-chat'
+import { mergeChatFeed } from './chat-feed-merge'
 import { useTwitchChatSnapshot } from './use-twitch-chat-snapshot'
 import { TwitchChatComposer } from './TwitchChatComposer'
 import { useTwitchChatAuth } from './use-twitch-chat-auth'
@@ -31,25 +33,63 @@ export function statusLabel(status: TwitchChatConnectionStatus): string {
   }
 }
 
-function TwitchChatMessageRow({ message }: { message: TwitchChatMessage }): React.JSX.Element {
+function TwitchChatMessageRow({
+  message,
+  renderName
+}: {
+  message: TwitchChatMessage
+  renderName?: (message: TwitchChatMessage) => React.ReactNode
+}): React.JSX.Element {
+  const name = renderName ? (
+    renderName(message)
+  ) : (
+    <span className="font-semibold">{message.displayName}</span>
+  )
   if (message.isAction) {
     return (
       <p className="break-words text-[13px] leading-snug italic text-muted-foreground">
-        <span className="font-semibold">{message.displayName}</span> {message.text}
+        {name} {message.text}
       </p>
     )
   }
   return (
     <p className="break-words text-[13px] leading-snug text-foreground">
-      <span className="font-semibold">{message.displayName}</span>
+      {name}
       <span className="text-muted-foreground">: </span>
       {message.text}
     </p>
   )
 }
 
+function YouTubeChatMessageRow({ message }: { message: YouTubeChatMessage }): React.JSX.Element {
+  return (
+    <p className="break-words text-[13px] leading-snug text-foreground">
+      <span className="mr-1.5 inline-block rounded border border-destructive px-1 align-[1px] text-[10px] leading-tight font-bold text-destructive">
+        {translate('auto.components.right.sidebar.TwitchChatPanel.youtubeBadge', 'YT')}
+      </span>
+      <span className="font-semibold">{message.author}</span>
+      <span className="text-muted-foreground">: </span>
+      {message.paidAmount ? (
+        <span className="font-semibold text-status-success">{message.paidAmount} </span>
+      ) : null}
+      {message.text}
+    </p>
+  )
+}
+
 /** Chat tab of the Orca Stream panel; channel status and stream controls sit above the tabs. */
-export default function TwitchChatPanel(): React.JSX.Element {
+export default function TwitchChatPanel({
+  messageActions,
+  renderName,
+  youtubeMessages
+}: {
+  /** Extra controls shown over a Twitch message row on hover (the stream desk's mod tools). */
+  messageActions?: (message: TwitchChatMessage) => React.ReactNode
+  /** Replaces a Twitch message's author name (the stream desk makes it open the mod card). */
+  renderName?: (message: TwitchChatMessage) => React.ReactNode
+  /** YouTube messages merged into the feed by time (stream desk); they never get Twitch actions. */
+  youtubeMessages?: readonly YouTubeChatMessage[]
+} = {}): React.JSX.Element {
   const rawChannel = useAppStore((s) => s.settings?.twitchChatChannel ?? '')
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
@@ -64,6 +104,10 @@ export default function TwitchChatPanel(): React.JSX.Element {
     () => (snapshot?.channel === configuredChannel ? snapshot.messages : []),
     [configuredChannel, snapshot]
   )
+  const feed = useMemo(
+    () => mergeChatFeed(messages, youtubeMessages ?? []),
+    [messages, youtubeMessages]
+  )
   const status = snapshot?.status ?? 'connecting'
 
   useLayoutEffect(() => {
@@ -71,7 +115,7 @@ export default function TwitchChatPanel(): React.JSX.Element {
     if (element && followingRef.current) {
       element.scrollTop = element.scrollHeight
     }
-  }, [messages])
+  }, [feed])
 
   const handleScroll = useCallback(() => {
     const element = scrollRef.current
@@ -136,7 +180,7 @@ export default function TwitchChatPanel(): React.JSX.Element {
             'Twitch chat messages'
           )}
         >
-          {messages.length === 0 ? (
+          {feed.length === 0 ? (
             <p className="pt-2 text-center text-xs text-muted-foreground">
               {status === 'connected'
                 ? translate(
@@ -146,7 +190,22 @@ export default function TwitchChatPanel(): React.JSX.Element {
                 : statusLabel(status)}
             </p>
           ) : (
-            messages.map((message) => <TwitchChatMessageRow key={message.id} message={message} />)
+            feed.map((entry) =>
+              entry.platform === 'youtube' ? (
+                <YouTubeChatMessageRow key={entry.key} message={entry.message} />
+              ) : messageActions ? (
+                <div key={entry.key} className="group relative">
+                  <TwitchChatMessageRow message={entry.message} renderName={renderName} />
+                  {messageActions(entry.message)}
+                </div>
+              ) : (
+                <TwitchChatMessageRow
+                  key={entry.key}
+                  message={entry.message}
+                  renderName={renderName}
+                />
+              )
+            )
           )}
         </div>
         {!following ? (

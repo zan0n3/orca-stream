@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ObsSession, ObsSessionOptions } from './obs-websocket-session'
-import { StreamAudioMixer, meterLevel, pickAudioRoles } from './stream-audio-mixer'
+import { StreamAudioMixer } from './stream-audio-mixer'
+import { meterLevel, pickAudioRoles } from './stream-audio-inputs'
 
 const MIC_LEVELS = [[0.125, 0.5, 0.5]] // rms -18 dB, peak -6 dB
 const MUSIC_LEVELS = [[0.03, 0.1, 0.1]] // rms about -30 dB

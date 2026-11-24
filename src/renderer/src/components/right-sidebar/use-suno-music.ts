@@ -67,19 +67,34 @@ export function useSunoTracks(): {
   return { tracks, loading, importing, refresh, importLink }
 }
 
-export function useSunoStream(): {
+const IDLE_STREAM: SunoStreamState = { playing: null, busy: false, error: null, queue: [] }
+
+// Why: a main process from before the queue existed sends state without one.
+function withQueue(state: SunoStreamState): SunoStreamState {
+  return Array.isArray(state.queue) ? state : { ...state, queue: [] }
+}
+
+export type SunoStreamControls = {
   state: SunoStreamState
   play: (fileName: string) => void
   stop: () => void
-} {
-  const [state, setState] = useState<SunoStreamState>({ playing: null, busy: false, error: null })
+  /** False until Orca restarts with the queue-aware main process. */
+  canQueue: boolean
+  enqueue: (fileName: string) => void
+  skip: () => void
+  removeFromQueue: (id: string) => void
+  moveInQueue: (id: string, offset: number) => void
+}
+
+export function useSunoStream(): SunoStreamControls {
+  const [state, setState] = useState<SunoStreamState>(IDLE_STREAM)
 
   useEffect(() => {
     let cancelled = false
-    const unsubscribe = window.api.sunoMusic.onStreamChanged(setState)
+    const unsubscribe = window.api.sunoMusic.onStreamChanged((next) => setState(withQueue(next)))
     void window.api.sunoMusic.getStreamState().then((next) => {
       if (!cancelled) {
-        setState(next)
+        setState(withQueue(next))
       }
     })
     return () => {
@@ -88,18 +103,33 @@ export function useSunoStream(): {
     }
   }, [])
 
-  const play = useCallback((fileName: string) => {
-    void window.api.sunoMusic.playOnStream(fileName).catch((error: unknown) => {
+  const run = useCallback((action: () => Promise<SunoStreamState>) => {
+    void action().catch((error: unknown) => {
       toast.error(errorMessage(error))
     })
   }, [])
-  const stop = useCallback(() => {
-    void window.api.sunoMusic.stopOnStream().catch((error: unknown) => {
-      toast.error(errorMessage(error))
-    })
-  }, [])
+  const api = window.api.sunoMusic
+  const canQueue = typeof api.enqueueOnStream === 'function'
 
-  return { state, play, stop }
+  return {
+    state,
+    canQueue,
+    play: useCallback((fileName: string) => run(() => api.playOnStream(fileName)), [api, run]),
+    stop: useCallback(() => run(() => api.stopOnStream()), [api, run]),
+    enqueue: useCallback(
+      (fileName: string) => run(() => api.enqueueOnStream(fileName)),
+      [api, run]
+    ),
+    skip: useCallback(() => run(() => api.skipOnStream()), [api, run]),
+    removeFromQueue: useCallback(
+      (id: string) => run(() => api.removeFromStreamQueue(id)),
+      [api, run]
+    ),
+    moveInQueue: useCallback(
+      (id: string, offset: number) => run(() => api.moveInStreamQueue(id, offset)),
+      [api, run]
+    )
+  }
 }
 
 /** Local-only preview: plays in Orca, never touches OBS. */

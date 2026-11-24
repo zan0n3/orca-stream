@@ -17,6 +17,12 @@ export type SunoMusicApi = {
   getStreamState: () => Promise<SunoStreamState>
   playOnStream: (fileName: string) => Promise<SunoStreamState>
   stopOnStream: () => Promise<SunoStreamState>
+  /** Adds to the end of the stream queue; plays at once when nothing is playing. */
+  enqueueOnStream: (fileName: string) => Promise<SunoStreamState>
+  /** Ends the current song and plays the next queued one. */
+  skipOnStream: () => Promise<SunoStreamState>
+  removeFromStreamQueue: (id: string) => Promise<SunoStreamState>
+  moveInStreamQueue: (id: string, offset: number) => Promise<SunoStreamState>
   onStreamChanged: (callback: (state: SunoStreamState) => void) => () => void
   /** True when a suno.com page is open in an Orca browser tab. */
   hasSunoTab: () => Promise<boolean>

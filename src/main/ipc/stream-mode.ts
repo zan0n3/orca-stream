@@ -1,15 +1,19 @@
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron'
+import { is } from '@electron-toolkit/utils'
 import type { Store } from '../persistence'
 import { STREAM_CHAT_WINDOW_TITLE, type StreamModeState } from '../../shared/stream-overlay'
 import { isWindowlessLaunch } from '../window/foreground-activation-policy'
+import { installPrivilegedWindowNavigationPolicy } from '../window/privileged-window-navigation'
 import {
   StreamModeService,
   pickStreamChatDisplay,
   streamChatWindowBounds
 } from '../stream-overlay/stream-mode-service'
+import { installStreamDeskZoomKeys } from '../stream-overlay/stream-desk-zoom-keys'
 import { getStreamOverlayUrl } from './stream-overlay'
+import { attachYouTubeChat, detachYouTubeChat, registerYouTubeChatHandlers } from './youtube-chat'
 
 let service: StreamModeService | null = null
 
@@ -17,7 +21,16 @@ export function getStreamHooksDirectory(): string {
   return path.join(app.getPath('userData'), 'stream-hooks')
 }
 
-function openChatWindow(url: string): BrowserWindow {
+function loadStreamDesk(window: BrowserWindow): void {
+  // Why: mirror the dashboard pop-out — the dev server serves the HTML entry, prod loads the emitted file.
+  if (is.dev && process.env.ELECTRON_RENDERER_URL) {
+    void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}/stream-desk.html`)
+  } else {
+    void window.loadFile(path.join(__dirname, '../renderer/stream-desk.html'))
+  }
+}
+
+function openChatWindow(): BrowserWindow {
   const display = pickStreamChatDisplay(screen.getAllDisplays(), screen.getPrimaryDisplay().id)
   const window = new BrowserWindow({
     ...(display ? streamChatWindowBounds(display) : { width: 440, height: 900 }),
@@ -26,25 +39,32 @@ function openChatWindow(url: string): BrowserWindow {
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
+      // Why the app preload: the desk reuses the sidebar's Suno and Audio panels, which call window.api.
+      preload: path.join(__dirname, '../preload/index.js'),
       sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
+      // Why: Chromium shares zoom by origin; a separate session keeps the desk's zoom window-local.
       partition: 'stream-chat',
-      // Why: exposes only the chat composer (send + sign-in state) to Orca's own chat page.
-      preload: path.join(__dirname, 'stream-chat-window-preload.js')
+      webviewTag: false
     }
   })
+  installPrivilegedWindowNavigationPolicy(window.webContents)
+  installStreamDeskZoomKeys(window.webContents)
+  // Why: isolated sessions do not inherit the main session's deny-by-default permission policy.
+  window.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) =>
+    callback(false)
+  )
+  window.webContents.session.setPermissionCheckHandler(() => false)
   // Why: compositor window rules (e.g. Hyprland) match this fixed title to place the window.
   window.on('page-title-updated', (event) => event.preventDefault())
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  window.webContents.on('will-navigate', (event) => event.preventDefault())
   window.once('ready-to-show', () => {
     // Why showInactive: going live from the main screen must not yank focus to the chat screen.
     if (!isWindowlessLaunch() && !window.isDestroyed()) {
       window.showInactive()
     }
   })
-  void window.loadURL(url)
+  loadStreamDesk(window)
+  attachYouTubeChat(window)
   return window
 }
 
@@ -66,6 +86,7 @@ export function setStreamMode(action: 'start' | 'stop'): Promise<StreamModeState
 
 export function registerStreamModeHandlers(store: Store): void {
   disposeStreamMode()
+  registerYouTubeChatHandlers(store)
   const hooksDirectory = getStreamHooksDirectory()
   void mkdir(hooksDirectory, { recursive: true }).catch(() => {})
   const streamMode = new StreamModeService({
@@ -89,9 +110,11 @@ export function registerStreamModeHandlers(store: Store): void {
   ipcMain.removeHandler('streamMode:start')
   ipcMain.removeHandler('streamMode:stop')
   ipcMain.removeHandler('streamMode:openHooksFolder')
+  ipcMain.removeHandler('streamMode:openDesk')
   ipcMain.handle('streamMode:getState', (): StreamModeState => streamMode.getState())
   ipcMain.handle('streamMode:start', (): Promise<StreamModeState> => streamMode.start())
   ipcMain.handle('streamMode:stop', (): Promise<StreamModeState> => streamMode.stop())
+  ipcMain.handle('streamMode:openDesk', (): void => streamMode.openDesk())
   ipcMain.handle('streamMode:openHooksFolder', async (): Promise<void> => {
     await mkdir(hooksDirectory, { recursive: true })
     await shell.openPath(hooksDirectory)
@@ -113,4 +136,5 @@ export function registerStreamModeHandlers(store: Store): void {
 export function disposeStreamMode(): void {
   service?.dispose()
   service = null
+  detachYouTubeChat()
 }

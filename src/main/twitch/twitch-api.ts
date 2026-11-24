@@ -3,9 +3,22 @@ import { z } from 'zod'
 const TWITCH_DEVICE_URL = 'https://id.twitch.tv/oauth2/device'
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
 const TWITCH_VALIDATE_URL = 'https://id.twitch.tv/oauth2/validate'
-const TWITCH_HELIX_URL = 'https://api.twitch.tv/helix'
+export const TWITCH_HELIX_URL = 'https://api.twitch.tv/helix'
 // Why the read scopes: the stream chat dashboard shows who is in chat and the follower count.
-export const TWITCH_CHAT_SCOPES = 'user:write:chat moderator:read:chatters moderator:read:followers'
+// Why the manage scopes: the stream chat window's mod tools (delete, timeout, ban, chat modes, shield, terms, mod/VIP).
+export const TWITCH_CHAT_SCOPES = [
+  'user:write:chat',
+  'moderator:read:chatters',
+  'moderator:read:followers',
+  'moderator:manage:chat_messages',
+  'moderator:manage:banned_users',
+  'moderator:manage:chat_settings',
+  'moderator:manage:shield_mode',
+  'moderator:manage:blocked_terms',
+  'moderator:manage:warnings',
+  'channel:manage:moderators',
+  'channel:manage:vips'
+].join(' ')
 const REQUEST_TIMEOUT_MS = 15_000
 
 export type TwitchFetch = (url: string, init: RequestInit) => Promise<Response>
@@ -49,7 +62,7 @@ const sendSchema = z.object({
   )
 })
 
-async function request<T>(
+export async function twitchRequest<T>(
   fetch: TwitchFetch,
   url: string,
   init: RequestInit,
@@ -96,7 +109,7 @@ export function requestTwitchDeviceCode(
   fetch: TwitchFetch,
   clientId: string
 ): Promise<TwitchDeviceCode> {
-  return request(
+  return twitchRequest(
     fetch,
     TWITCH_DEVICE_URL,
     form({ client_id: clientId, scopes: TWITCH_CHAT_SCOPES }),
@@ -112,7 +125,7 @@ export async function pollTwitchDeviceToken(
   now: number
 ): Promise<TwitchTokens | null> {
   try {
-    const raw = await request(
+    const raw = await twitchRequest(
       fetch,
       TWITCH_TOKEN_URL,
       form({
@@ -139,7 +152,7 @@ export async function refreshTwitchToken(
   refreshToken: string,
   now: number
 ): Promise<TwitchTokens> {
-  const raw = await request(
+  const raw = await twitchRequest(
     fetch,
     TWITCH_TOKEN_URL,
     form({ client_id: clientId, grant_type: 'refresh_token', refresh_token: refreshToken }),
@@ -152,7 +165,7 @@ export async function validateTwitchToken(
   fetch: TwitchFetch,
   accessToken: string
 ): Promise<{ login: string; userId: string }> {
-  const raw = await request(
+  const raw = await twitchRequest(
     fetch,
     TWITCH_VALIDATE_URL,
     { method: 'GET', headers: { Authorization: `OAuth ${accessToken}` } },
@@ -161,7 +174,7 @@ export async function validateTwitchToken(
   return { login: raw.login, userId: raw.user_id }
 }
 
-function helixHeaders(clientId: string, accessToken: string): Record<string, string> {
+export function helixHeaders(clientId: string, accessToken: string): Record<string, string> {
   return { Authorization: `Bearer ${accessToken}`, 'Client-Id': clientId }
 }
 
@@ -171,7 +184,7 @@ export async function getTwitchUserId(
   accessToken: string,
   login: string
 ): Promise<string | null> {
-  const raw = await request(
+  const raw = await twitchRequest(
     fetch,
     `${TWITCH_HELIX_URL}/users?login=${encodeURIComponent(login)}`,
     { method: 'GET', headers: helixHeaders(clientId, accessToken) },
@@ -186,7 +199,7 @@ export async function sendTwitchChatMessage(
   args: { clientId: string; accessToken: string; broadcasterId: string; senderId: string },
   message: string
 ): Promise<void> {
-  const raw = await request(
+  const raw = await twitchRequest(
     fetch,
     `${TWITCH_HELIX_URL}/chat/messages`,
     {
@@ -228,7 +241,7 @@ const chattersSchema = z.object({
   total: z.number()
 })
 
-type HelixAuth = { clientId: string; accessToken: string }
+export type HelixAuth = { clientId: string; accessToken: string }
 
 function helixGet<T>(
   fetch: TwitchFetch,
@@ -236,7 +249,7 @@ function helixGet<T>(
   path: string,
   schema: z.ZodType<T>
 ): Promise<T> {
-  return request(
+  return twitchRequest(
     fetch,
     `${TWITCH_HELIX_URL}${path}`,
     { method: 'GET', headers: helixHeaders(auth.clientId, auth.accessToken) },

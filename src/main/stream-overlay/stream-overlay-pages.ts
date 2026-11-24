@@ -22,6 +22,7 @@ body {
 .state-done .dot { background: #94a3b8; }
 .meta { opacity: 0.75; font-weight: 500; }
 .offline { opacity: 0.6; font-weight: 500; }
+.plat { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 4px; font-size: 15px; font-weight: 800; vertical-align: 2px; text-shadow: none; background: #ff0033; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 `
 
@@ -50,6 +51,7 @@ const SCRIPT = `
     for (const message of data.messages.slice(-maxItems)) {
       if (shown.has(message.id)) continue
       const row = el('div', message.isAction ? 'item action' : 'item')
+      if (message.platform === 'youtube') row.append(el('span', 'plat', 'YT'))
       const name = el('span', 'name', message.name)
       if (message.color) name.style.color = message.color
       row.append(name, document.createTextNode(message.isAction ? ' ' + message.text : ': ' + message.text))

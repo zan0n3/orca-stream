@@ -1,4 +1,5 @@
-import { BrowserWindow, ipcMain, net } from 'electron'
+import { join } from 'node:path'
+import { app, BrowserWindow, ipcMain, net } from 'electron'
 import WebSocket from 'ws'
 import type { Store } from '../persistence'
 import type { GlobalSettings } from '../../shared/global-settings-types'
@@ -11,14 +12,25 @@ import type {
 import { normalizeTwitchChannel } from '../../shared/twitch-chat-channel'
 import { TwitchChatClient, type TwitchChatSocketFactory } from '../twitch/twitch-chat-client'
 import { TwitchChatSender } from '../twitch/twitch-chat-sender'
+import { TwitchChatModerator } from '../twitch/twitch-chat-moderator'
+import { fetchTwitchStreamStats } from '../twitch/twitch-stream-stats'
+import type { TwitchFetch } from '../twitch/twitch-api'
+import {
+  twitchModActionSchema,
+  type TwitchModResult,
+  type TwitchModState
+} from '../../shared/twitch-chat-moderation'
 import { twitchAuthFileStore } from '../twitch/twitch-auth-store'
+import { TwitchChatHistoryStore } from '../twitch/twitch-chat-history-store'
 
 // Why: busy channels post many lines per second; coalesce into one full snapshot per window.
 const BROADCAST_THROTTLE_MS = 100
 // Why: Twitch's viewer count itself only updates every minute or so.
 const STATS_POLL_MS = 30_000
 
+const twitchFetch: TwitchFetch = (url, init) => net.fetch(url, init)
 let client: TwitchChatClient | null = null
+let history: TwitchChatHistoryStore | null = null
 let sender: TwitchChatSender | null = null
 let unsubscribeSettings: (() => void) | null = null
 let broadcastTimer: ReturnType<typeof setTimeout> | null = null
@@ -52,7 +64,7 @@ function setStats(next: TwitchStreamStats | null): void {
 async function refreshStats(): Promise<void> {
   const generation = ++statsGeneration
   try {
-    const next = (await sender?.fetchStats()) ?? null
+    const next = sender ? await fetchTwitchStreamStats(twitchFetch, sender) : null
     if (generation === statsGeneration) {
       setStats(next)
     }
@@ -133,6 +145,7 @@ function scheduleBroadcast(): void {
     broadcastTimer = null
     if (client) {
       const snapshot = client.getSnapshot()
+      history?.save(snapshot)
       broadcastSnapshot(snapshot)
       for (const listener of snapshotListeners) {
         listener(snapshot)
@@ -146,7 +159,12 @@ export function registerTwitchChatHandlers(store: Store): void {
   disposeTwitchChat()
   const chat = new TwitchChatClient({ createSocket: createWsSocket, onChange: scheduleBroadcast })
   client = chat
-  chat.setChannel(getTwitchChatChannelFromSettings(store.getSettings()))
+  const initialChannel = getTwitchChatChannelFromSettings(store.getSettings())
+  chat.setChannel(initialChannel)
+  history = new TwitchChatHistoryStore(join(app.getPath('userData'), 'twitch-chat-history.json'))
+  if (initialChannel) {
+    chat.restoreMessages(initialChannel, history.load(initialChannel))
+  }
   unsubscribeSettings = store.onSettingsChanged((updates, settings) => {
     if ('experimentalTwitchChat' in updates || 'twitchChatChannel' in updates) {
       chat.setChannel(getTwitchChatChannelFromSettings(settings))
@@ -156,7 +174,7 @@ export function registerTwitchChatHandlers(store: Store): void {
   })
 
   const chatSender = new TwitchChatSender({
-    fetch: (url, init) => net.fetch(url, init),
+    fetch: twitchFetch,
     store: twitchAuthFileStore,
     getClientId: () => store.getSettings().twitchChatClientId?.trim() || null,
     getChannel: () => getTwitchChatChannelFromSettings(store.getSettings()),
@@ -168,6 +186,7 @@ export function registerTwitchChatHandlers(store: Store): void {
     }
   })
   sender = chatSender
+  const moderator = new TwitchChatModerator(twitchFetch, chatSender)
   void refreshStats()
   statsTimer = setInterval(() => void refreshStats(), STATS_POLL_MS)
   statsTimer.unref?.()
@@ -178,6 +197,8 @@ export function registerTwitchChatHandlers(store: Store): void {
   ipcMain.removeHandler('twitchChat:cancelSignIn')
   ipcMain.removeHandler('twitchChat:signOut')
   ipcMain.removeHandler('twitchChat:send')
+  ipcMain.removeHandler('twitchChat:getModState')
+  ipcMain.removeHandler('twitchChat:moderate')
   ipcMain.handle('twitchChat:getSnapshot', (): TwitchChatSnapshot => chat.getSnapshot())
   ipcMain.handle('twitchChat:getAuthState', (): TwitchChatAuthState => chatSender.getAuthState())
   ipcMain.handle('twitchChat:startSignIn', (): Promise<TwitchChatAuthState> =>
@@ -190,6 +211,13 @@ export function registerTwitchChatHandlers(store: Store): void {
       ? chatSender.send(text)
       : Promise.resolve({ ok: false, error: 'Type a message first.' })
   )
+  ipcMain.handle('twitchChat:getModState', (): Promise<TwitchModState> => moderator.getState())
+  ipcMain.handle('twitchChat:moderate', (_event, raw: unknown): Promise<TwitchModResult> => {
+    const action = twitchModActionSchema.safeParse(raw)
+    return action.success
+      ? moderator.run(action.data)
+      : Promise.resolve({ ok: false, error: 'Orca did not understand that mod action.' })
+  })
 }
 
 export function disposeTwitchChat(): void {
@@ -199,6 +227,8 @@ export function disposeTwitchChat(): void {
     clearTimeout(broadcastTimer)
     broadcastTimer = null
   }
+  history?.flush()
+  history = null
   client?.dispose()
   client = null
   sender?.cancelSignIn()
