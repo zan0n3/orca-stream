@@ -7,7 +7,9 @@ export function startDevStorageReclaim({
   spawn = spawnProcess,
   report = console.error
 }) {
-  if (env.ORCA_SKIP_DEV_STORAGE_RECLAIM === '1') {
+  // orca-stream: opt-in only. It judges age by the folder's own mtime, so it deleted node_modules/out
+  // from worktrees in daily use (including the running stream app) on 2026-11-24.
+  if (env.ORCA_DEV_STORAGE_RECLAIM !== '1') {
     return
   }
   try {
