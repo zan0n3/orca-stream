@@ -135,6 +135,8 @@ export function getWorkspaceLayoutHistoryKey(layout: OrcaWorkspaceLayout): strin
   return `${normalizeRuntimePathForComparison(layout.path)}:${layout.nestWorkspaces}`
 }
 
+const YOLO_BY_DEFAULT_NEW_AGENTS: ReadonlySet<string> = new Set(['claude-kimi'])
+
 export function migrateAgentYoloDefaults(
   settings: GlobalSettings | undefined
 ): Pick<GlobalSettings, 'agentDefaultArgs' | 'agentDefaultEnv' | 'agentYoloDefaultsMigrated'> {
@@ -148,7 +150,9 @@ export function migrateAgentYoloDefaults(
     // Missing keys otherwise fall through to the current (possibly yolo) defaults.
     for (const agent of Object.keys(DEFAULT_TUI_AGENT_ARGS)) {
       if (!(agent in existingArgs)) {
-        existingArgs[agent as keyof typeof DEFAULT_TUI_AGENT_ARGS] = ''
+        const key = agent as keyof typeof DEFAULT_TUI_AGENT_ARGS
+        // Why: stream fork — claude-kimi was added for unattended agent runs, so it starts in YOLO.
+        existingArgs[key] = YOLO_BY_DEFAULT_NEW_AGENTS.has(key) ? (DEFAULT_TUI_AGENT_ARGS[key] ?? '') : ''
       }
     }
     for (const agent of Object.keys(DEFAULT_TUI_AGENT_ENV)) {

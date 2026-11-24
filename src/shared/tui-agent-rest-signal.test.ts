@@ -16,6 +16,7 @@ const EXPECTED_REST_SIGNALS: Record<TuiAgent, TuiAgentRestSignal> = {
   devin: 'synthetic-title',
   zcode: 'synthetic-title',
   claude: 'title',
+  'claude-kimi': 'title',
   'claude-agent-teams': 'title',
   openclaude: 'title',
   opencode: 'title',

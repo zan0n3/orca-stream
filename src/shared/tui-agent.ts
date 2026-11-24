@@ -2,6 +2,7 @@
  *  flow and for the default-agent setting. Extend this union as new agents are added. */
 export type TuiAgent =
   | 'claude' // Claude Code
+  | 'claude-kimi' // Claude Code harness on Kimi Code models (local `claude-kimi` launcher)
   | 'claude-agent-teams' // Claude Code Agent Teams via Orca native panes
   | 'codebuddy' // CodeBuddy Code
   | 'openclaude' // OpenClaude

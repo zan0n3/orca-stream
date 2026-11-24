@@ -100,6 +100,7 @@ export { formatAgentTypeLabel } from '../../../shared/agent-type-label'
 // Why: the record requires every recognized terminal agent to have an icon.
 const ICONABLE_AGENT_TYPES: Record<TerminalAgent, true> = {
   claude: true,
+  'claude-kimi': true,
   'claude-agent-teams': true,
   codebuddy: true,
   openclaude: true,

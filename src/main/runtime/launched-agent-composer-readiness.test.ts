@@ -45,6 +45,7 @@ const EXPECTED_LANES: Record<TuiAgent, LaunchedAgentReadinessLane> = {
   hermes: 'tui-idle',
   devin: 'tui-idle',
   claude: 'tui-idle',
+  'claude-kimi': 'tui-idle',
   'claude-agent-teams': 'tui-idle',
   openclaude: 'tui-idle',
   gemini: 'tui-idle',

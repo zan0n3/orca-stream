@@ -33,6 +33,16 @@ const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
     draftPromptFlag: '--prefill',
     preflightTrust: 'claude'
   },
+  'claude-kimi': {
+    // Why: `claude-kimi` is a wrapper that execs Claude Code against Kimi's Anthropic-compatible API.
+    detectCmd: 'claude-kimi',
+    launchCmd: 'claude-kimi',
+    expectedProcess: 'claude',
+    promptInjectionMode: 'argv',
+    pasteNeedsTypedRequest: true,
+    draftPromptFlag: '--prefill',
+    preflightTrust: 'claude'
+  },
   'claude-agent-teams': {
     // Why: an Orca-provided launch mode, not a separate binary; detection follows the Orca CLI.
     detectCmd: 'orca',
