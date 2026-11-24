@@ -22,6 +22,8 @@ import type { TwitchChatApi } from './api/twitch-chat-api'
 import type { StreamModeApi, StreamOverlayApi, StreamPrivacyApi } from './api/stream-overlay-api'
 import type { SunoMusicApi } from './api/suno-music-api'
 import type { StreamAudioApi } from './api/stream-audio-api'
+import type { StreamPreviewApi } from './api/stream-preview-api'
+import type { YouTubeChatApi } from './api/youtube-chat-api'
 import type { AppApi, E2EApi, PlatformApi } from './api/app-api'
 import type { AutomationsApi } from './api/automations/automation-api'
 import type { BrowserApi } from './api/browser/browser-api'
@@ -140,6 +142,8 @@ export type PreloadApi = {
   streamPrivacy: StreamPrivacyApi
   sunoMusic: SunoMusicApi
   streamAudio: StreamAudioApi
+  streamPreview: StreamPreviewApi
+  youtubeChat: YouTubeChatApi
   localhostWorktreeLabels: LocalhostWorktreeLabelsApi
   keybindings: KeybindingsApi
   codexAccounts: CodexAccountsApi

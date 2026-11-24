@@ -17,6 +17,13 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
       homepageUrl: 'https://code.claude.com/docs'
     },
     {
+      id: 'claude-kimi',
+      label: translate('auto.lib.agent.catalog.claude_kimi_label', 'Claude (Kimi)'),
+      cmd: 'claude-kimi',
+      faviconDomain: 'kimi.ai',
+      homepageUrl: 'https://moonshotai.github.io/kimi-code/'
+    },
+    {
       id: 'claude-agent-teams',
       label: translate('auto.lib.agent.catalog.bf53f09bf8', 'Claude Agent Teams'),
       cmd: getTuiAgentLaunchCommand(TUI_AGENT_CONFIG['claude-agent-teams'], getCatalogPlatform()),

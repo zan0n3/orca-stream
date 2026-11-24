@@ -46,6 +46,7 @@ import {
 } from './diagnostics/startup-diagnostics'
 import { startEventLoopStallProbe } from './diagnostics/event-loop-stall-probe'
 import { startEventLoopDelayProbe } from '../diagnostics/event-loop-delay-probe'
+import { rebindDevInspectorWhenFree } from './dev-inspector-rebind'
 import {
   isMainThreadDiagnosticsEnabled,
   recordSubprocessSpawn,
@@ -191,6 +192,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   }
   // Register before spawning so CLI/relay-shared tree killing can reach main's gate and breadcrumbs.
   installMainProcessTreeKillGate()
+  rebindDevInspectorWhenFree(isDev, process.argv)
   configureDevUserDataPath(isDev)
   configureOrcaUserDataPathEnv()
   // #16761: install the lazy environment accessor immediately after userData selection or early resolves can throw/memoize the wrong profile.

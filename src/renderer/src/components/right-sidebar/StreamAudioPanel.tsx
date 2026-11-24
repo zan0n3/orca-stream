@@ -8,7 +8,7 @@ import { useStreamAudio } from './use-stream-audio'
 
 /** Audio tab of the Orca Stream panel: OBS mixboard plus sound checks to run before going live. */
 export default function StreamAudioPanel(): React.JSX.Element {
-  const { state, levels, running, results, setVolume, setMuted, runCheck } = useStreamAudio()
+  const { state, running, results, setVolume, setMuted, runCheck } = useStreamAudio()
   return (
     <div className="scrollbar-sleek h-full space-y-4 overflow-y-auto px-3 py-3">
       <section className="space-y-2">
@@ -19,7 +19,6 @@ export default function StreamAudioPanel(): React.JSX.Element {
           state.channels.length > 0 ? (
             <StreamAudioMixboard
               channels={state.channels}
-              levels={levels}
               onVolume={setVolume}
               onMuted={setMuted}
             />

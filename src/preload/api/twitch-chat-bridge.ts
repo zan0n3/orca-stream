@@ -4,6 +4,11 @@ import type {
   TwitchChatSendResult,
   TwitchChatSnapshot
 } from '../../shared/twitch-chat-types'
+import type {
+  TwitchModAction,
+  TwitchModResult,
+  TwitchModState
+} from '../../shared/twitch-chat-moderation'
 import type { PreloadApi } from '../api-types'
 
 export const twitchChatApi = {
@@ -24,5 +29,9 @@ export const twitchChatApi = {
     ipcRenderer.on('twitchChat:authChanged', listener)
     return () => ipcRenderer.removeListener('twitchChat:authChanged', listener)
   },
-  send: (text: string): Promise<TwitchChatSendResult> => ipcRenderer.invoke('twitchChat:send', text)
+  send: (text: string): Promise<TwitchChatSendResult> =>
+    ipcRenderer.invoke('twitchChat:send', text),
+  getModState: (): Promise<TwitchModState> => ipcRenderer.invoke('twitchChat:getModState'),
+  moderate: (action: TwitchModAction): Promise<TwitchModResult> =>
+    ipcRenderer.invoke('twitchChat:moderate', action)
 } satisfies PreloadApi['twitchChat']

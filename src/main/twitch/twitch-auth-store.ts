@@ -20,9 +20,9 @@ const file = createEncryptedApiKeyFileStore({
 
 /** OS-encrypted (safeStorage) Twitch tokens; an unreadable file counts as signed out. */
 export const twitchAuthFileStore: TwitchAuthStore = {
-  read: (): StoredTwitchAuth | null => {
+  read: async (): Promise<StoredTwitchAuth | null> => {
     try {
-      const raw = file.read()
+      const raw = await file.read()
       return raw ? (storedAuthSchema.safeParse(JSON.parse(raw)).data ?? null) : null
     } catch {
       return null

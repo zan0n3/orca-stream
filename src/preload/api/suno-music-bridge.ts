@@ -12,6 +12,10 @@ export const sunoMusicApi = {
   getStreamState: () => ipcRenderer.invoke('suno:getStreamState'),
   playOnStream: (fileName) => ipcRenderer.invoke('suno:playOnStream', fileName),
   stopOnStream: () => ipcRenderer.invoke('suno:stopOnStream'),
+  enqueueOnStream: (fileName) => ipcRenderer.invoke('suno:enqueueOnStream', fileName),
+  skipOnStream: () => ipcRenderer.invoke('suno:skipOnStream'),
+  removeFromStreamQueue: (id) => ipcRenderer.invoke('suno:removeFromStreamQueue', id),
+  moveInStreamQueue: (id, offset) => ipcRenderer.invoke('suno:moveInStreamQueue', id, offset),
   onStreamChanged: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, state: SunoStreamState): void =>
       callback(state)

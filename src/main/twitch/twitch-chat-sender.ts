@@ -1,14 +1,10 @@
 import {
   TWITCH_CHAT_MAX_MESSAGE_LENGTH,
   type TwitchChatAuthState,
-  type TwitchChatSendResult,
-  type TwitchStreamStats
+  type TwitchChatSendResult
 } from '../../shared/twitch-chat-types'
 import {
   TwitchApiError,
-  getTwitchChatters,
-  getTwitchFollowerCount,
-  getTwitchLiveStream,
   getTwitchUserId,
   pollTwitchDeviceToken,
   refreshTwitchToken,
@@ -31,10 +27,16 @@ export type StoredTwitchAuth = {
   userId: string
 }
 
+export type TwitchChannelContext = {
+  auth: StoredTwitchAuth
+  channel: string
+  broadcasterId: string
+}
+
 export type TwitchAuthStore = {
-  read: () => StoredTwitchAuth | null
-  save: (auth: StoredTwitchAuth) => void
-  clear: () => void
+  read: () => Promise<StoredTwitchAuth | null>
+  save: (auth: StoredTwitchAuth) => Promise<void>
+  clear: () => Promise<void>
 }
 
 type TwitchChatSenderOptions = {
@@ -53,8 +55,10 @@ function errorText(error: unknown): string {
 
 /** Signs the streamer in with Twitch's device-code flow and sends chat as them over Helix. */
 export class TwitchChatSender {
-  private auth: StoredTwitchAuth | null
-  private state: TwitchChatAuthState
+  private auth: StoredTwitchAuth | null = null
+  private state: TwitchChatAuthState = { state: 'signed-out', error: null }
+  // Why: the encrypted store reads asynchronously; Helix calls wait for the saved sign-in first.
+  private readonly loaded: Promise<void>
   // Why: a cancelled or superseded sign-in keeps polling until its sleep ends; only the current one may finish.
   private signInGeneration = 0
   private refreshing: Promise<StoredTwitchAuth> | null = null
@@ -65,10 +69,26 @@ export class TwitchChatSender {
   constructor(private readonly options: TwitchChatSenderOptions) {
     this.now = options.now ?? Date.now
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)))
-    this.auth = options.store.read()
-    this.state = this.auth
-      ? { state: 'signed-in', login: this.auth.login }
-      : { state: 'signed-out', error: null }
+    this.loaded = this.loadSavedAuth()
+  }
+
+  private async loadSavedAuth(): Promise<void> {
+    const generation = this.signInGeneration
+    const saved = await this.options.store.read().catch(() => null)
+    // A sign-in or sign-out that started meanwhile wins over the saved tokens.
+    if (saved && this.auth === null && generation === this.signInGeneration) {
+      this.auth = saved
+      this.setState({ state: 'signed-in', login: saved.login })
+    }
+  }
+
+  private persist(write: Promise<void>): void {
+    write.catch((error: unknown) => console.warn('[twitch-chat] Could not save sign-in:', error))
+  }
+
+  /** Settles once the saved sign-in (if any) has been read. */
+  whenLoaded(): Promise<void> {
+    return this.loaded
   }
 
   getAuthState(): TwitchChatAuthState {
@@ -117,12 +137,13 @@ export class TwitchChatSender {
     this.signInGeneration += 1
     this.auth = null
     this.broadcasterIds.clear()
-    this.options.store.clear()
+    this.persist(this.options.store.clear())
     this.setState({ state: 'signed-out', error: null })
     return this.state
   }
 
   async send(text: string): Promise<TwitchChatSendResult> {
+    await this.loaded
     const message = text.trim()
     if (!message) {
       return { ok: false, error: 'Type a message first.' }
@@ -136,13 +157,8 @@ export class TwitchChatSender {
     if (!this.auth) {
       return { ok: false, error: 'Sign in to Twitch in Orca settings to chat.' }
     }
-    const channel = this.options.getChannel()
-    if (!channel) {
-      return { ok: false, error: 'Set a Twitch channel first.' }
-    }
     try {
-      await this.withFreshToken(async (auth) => {
-        const broadcasterId = await this.resolveBroadcasterId(auth, channel)
+      await this.withChannel(async ({ auth, broadcasterId }) => {
         await sendTwitchChatMessage(
           this.options.fetch,
           {
@@ -160,39 +176,21 @@ export class TwitchChatSender {
     }
   }
 
-  /** Null when signed out or no channel is set; throws when Twitch cannot be read. */
-  async fetchStats(): Promise<TwitchStreamStats | null> {
+  /** Signed in with a channel set, so withChannel can run. */
+  hasChannelAccess(): boolean {
+    return this.auth !== null && this.options.getChannel() !== null
+  }
+
+  /** Runs `work` as the signed-in user against the configured channel, refreshing the token as needed. */
+  async withChannel<T>(work: (ctx: TwitchChannelContext) => Promise<T>): Promise<T> {
+    await this.loaded
     const channel = this.options.getChannel()
-    if (!this.auth || !channel) {
-      return null
+    if (!channel) {
+      throw new Error('Set a Twitch channel first.')
     }
-    return this.withFreshToken(async (auth) => {
-      const broadcasterId = await this.resolveBroadcasterId(auth, channel)
-      const helix = { clientId: auth.clientId, accessToken: auth.accessToken }
-      // Why settled: followers/chatters need moderator rights on someone else's channel; still show the rest.
-      const [stream, followers, chatters] = await Promise.allSettled([
-        getTwitchLiveStream(this.options.fetch, helix, broadcasterId),
-        getTwitchFollowerCount(this.options.fetch, helix, broadcasterId),
-        getTwitchChatters(this.options.fetch, helix, broadcasterId, auth.userId)
-      ])
-      if (stream.status === 'rejected') {
-        throw stream.reason
-      }
-      const live = stream.value
-      const chatterList = chatters.status === 'fulfilled' ? chatters.value : null
-      return {
-        channel,
-        live: live !== null,
-        viewerCount: live?.viewerCount ?? null,
-        startedAt: live?.startedAt ?? null,
-        title: live?.title ?? null,
-        category: live?.category ?? null,
-        followerCount: followers.status === 'fulfilled' ? followers.value : null,
-        chatterCount: chatterList?.total ?? null,
-        chatters: chatterList?.logins ?? null,
-        updatedAt: this.now()
-      }
-    })
+    return this.withFreshToken(async (auth) =>
+      work({ auth, channel, broadcasterId: await this.resolveBroadcasterId(auth, channel) })
+    )
   }
 
   private async pollSignIn(
@@ -229,7 +227,7 @@ export class TwitchChatSender {
         const auth: StoredTwitchAuth = { clientId, ...tokens, ...identity }
         this.auth = auth
         this.broadcasterIds.clear()
-        this.options.store.save(auth)
+        this.persist(this.options.store.save(auth))
         this.setState({ state: 'signed-in', login: auth.login })
         return
       } catch (error) {
@@ -247,7 +245,12 @@ export class TwitchChatSender {
       return await work(auth)
     } catch (error) {
       // Why: Twitch can revoke a token before its stated expiry (password change, app disconnect).
-      if (error instanceof TwitchApiError && error.status === 401) {
+      // Why not a missing scope: refreshing keeps the old scopes, so a retry would fail the same way.
+      if (
+        error instanceof TwitchApiError &&
+        error.status === 401 &&
+        !/missing scope/i.test(error.message)
+      ) {
         return work(await this.currentAuth(true))
       }
       throw error
@@ -280,7 +283,7 @@ export class TwitchChatSender {
       // Why: a sign-out during the refresh must not be undone by its late result.
       if (this.auth === auth) {
         this.auth = next
-        this.options.store.save(next)
+        this.persist(this.options.store.save(next))
       }
       return next
     } catch (error) {
@@ -288,7 +291,7 @@ export class TwitchChatSender {
         const expired = 'Your Twitch sign-in expired. Sign in again in Orca settings.'
         if (this.auth === auth) {
           this.auth = null
-          this.options.store.clear()
+          this.persist(this.options.store.clear())
           this.setState({ state: 'signed-out', error: expired })
         }
         throw new Error(expired)

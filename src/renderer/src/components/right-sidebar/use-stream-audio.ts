@@ -3,22 +3,25 @@ import { toast } from 'sonner'
 import type {
   StreamAudioCheckId,
   StreamAudioCheckResult,
-  StreamAudioLevel,
   StreamAudioState
 } from '../../../../shared/stream-audio'
+import { setStreamAudioLevels } from './stream-audio-level-store'
 import { sunoErrorMessage } from './use-suno-music'
 
-const DISCONNECTED: StreamAudioState = { connected: false, channels: [], error: null }
+const DISCONNECTED: StreamAudioState = {
+  connected: false,
+  channels: [],
+  error: null
+}
 const NEEDS_RESTART: StreamAudioState = {
   connected: false,
   channels: [],
   error: 'Restart Orca to finish installing the Audio tab.'
 }
 
-/** OBS mixer state and live levels while the Audio tab is open, plus the sound checks. */
+/** OBS mixer state while the Audio tab is open, plus the sound checks. Live levels go to the level store. */
 export function useStreamAudio(): {
   state: StreamAudioState
-  levels: Record<string, StreamAudioLevel>
   running: StreamAudioCheckId | null
   results: Partial<Record<StreamAudioCheckId, StreamAudioCheckResult>>
   setVolume: (inputName: string, volumeDb: number) => void
@@ -28,7 +31,6 @@ export function useStreamAudio(): {
   // Why optional: a hot-reloaded renderer can run ahead of the preload that adds this API.
   const api: typeof window.api.streamAudio | undefined = window.api.streamAudio
   const [state, setState] = useState<StreamAudioState>(api ? DISCONNECTED : NEEDS_RESTART)
-  const [levels, setLevels] = useState<Record<string, StreamAudioLevel>>({})
   const [running, setRunning] = useState<StreamAudioCheckId | null>(null)
   const [results, setResults] = useState<
     Partial<Record<StreamAudioCheckId, StreamAudioCheckResult>>
@@ -40,7 +42,7 @@ export function useStreamAudio(): {
     }
     let cancelled = false
     const offState = api.onChanged(setState)
-    const offLevels = api.onLevels(setLevels)
+    const offLevels = api.onLevels(setStreamAudioLevels)
     void api.watch().then((next) => {
       if (!cancelled) {
         setState(next)
@@ -50,6 +52,7 @@ export function useStreamAudio(): {
       cancelled = true
       offState()
       offLevels()
+      setStreamAudioLevels({})
       void api.unwatch()
     }
   }, [api])
@@ -78,5 +81,5 @@ export function useStreamAudio(): {
     }
   }, [])
 
-  return { state, levels, running, results, setVolume, setMuted, runCheck }
+  return { state, running, results, setVolume, setMuted, runCheck }
 }

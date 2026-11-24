@@ -1,5 +1,6 @@
 export type TuiAgent =
   | 'claude'
+  | 'claude-kimi' // Claude Code on Kimi Code models (local `claude-kimi` launcher)
   | 'claude-agent-teams' // Claude Code Agent Teams via Orca native panes
   | 'codebuddy'
   | 'openclaude'

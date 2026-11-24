@@ -1,0 +1,84 @@
+import { readFileSync } from 'node:fs'
+import { z } from 'zod'
+import type { TwitchChatMessage, TwitchChatSnapshot } from '../../shared/twitch-chat-types'
+import { writeFileAtomically } from '../filesystem/atomic-file-publication'
+
+// Why: a restart mid-stream should bring back recent chat, but day-old lines would mislead.
+const MAX_AGE_MS = 12 * 60 * 60_000
+const SAVE_DELAY_MS = 2_000
+
+const historySchema = z.object({
+  channel: z.string(),
+  savedAt: z.number(),
+  messages: z.array(
+    z.object({
+      id: z.string(),
+      login: z.string(),
+      displayName: z.string(),
+      text: z.string(),
+      isAction: z.boolean(),
+      sentAt: z.number(),
+      color: z.string().nullable()
+    })
+  )
+})
+
+/** Keeps the last chat lines on disk so an Orca restart does not empty the chat log. */
+export class TwitchChatHistoryStore {
+  private timer: ReturnType<typeof setTimeout> | null = null
+  private pending: TwitchChatSnapshot | null = null
+
+  constructor(
+    private readonly filePath: string,
+    private readonly now: () => number = Date.now
+  ) {}
+
+  /** Saved messages for `channel`, or none when the file is missing, stale or for another channel. */
+  load(channel: string | null): TwitchChatMessage[] {
+    if (!channel) {
+      return []
+    }
+    try {
+      const saved = historySchema.safeParse(JSON.parse(readFileSync(this.filePath, 'utf-8'))).data
+      return saved && saved.channel === channel && this.now() - saved.savedAt < MAX_AGE_MS
+        ? saved.messages
+        : []
+    } catch {
+      return []
+    }
+  }
+
+  /** Debounced; deletions (CLEARMSG/CLEARCHAT) are saved too because the snapshot already dropped them. */
+  save(snapshot: TwitchChatSnapshot): void {
+    if (!snapshot.channel) {
+      return
+    }
+    this.pending = snapshot
+    this.timer ??= setTimeout(() => this.flush(), SAVE_DELAY_MS)
+    this.timer.unref?.()
+  }
+
+  flush(): void {
+    if (this.timer) {
+      clearTimeout(this.timer)
+      this.timer = null
+    }
+    const snapshot = this.pending
+    this.pending = null
+    if (!snapshot?.channel) {
+      return
+    }
+    try {
+      writeFileAtomically(
+        this.filePath,
+        JSON.stringify({
+          channel: snapshot.channel,
+          savedAt: this.now(),
+          messages: snapshot.messages
+        })
+      )
+    } catch (error) {
+      console.warn('[twitch-chat] could not save chat history:', error)
+    }
+  }
+}

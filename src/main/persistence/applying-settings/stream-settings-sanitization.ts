@@ -1,5 +1,6 @@
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { normalizeStreamOverlayPort } from '../../../shared/stream-overlay'
+import { parseYouTubeVideoId } from '../../../shared/youtube-live-chat'
 
 /** Twitch chat and OBS overlay settings, sanitized in place on `sanitizedUpdates`. */
 export function sanitizeStreamSettingsUpdates(
@@ -35,5 +36,8 @@ export function sanitizeStreamSettingsUpdates(
       typeof updates.twitchChatClientId === 'string'
         ? updates.twitchChatClientId.trim().slice(0, 100)
         : ''
+  }
+  if ('youtubeChatVideoId' in updates) {
+    sanitizedUpdates.youtubeChatVideoId = parseYouTubeVideoId(updates.youtubeChatVideoId) ?? ''
   }
 }

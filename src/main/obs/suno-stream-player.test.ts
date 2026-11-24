@@ -7,6 +7,8 @@ function fakeObs(options: {
   mediaStates: string[]
   hasSunoInput?: boolean
   musicPlayer?: MusicPlayerControl
+  /** What OBS reports once `mediaStates` runs out. */
+  laterMediaState?: string
 }) {
   const calls: [string, Record<string, unknown> | undefined][] = []
   const mediaStates = [...options.mediaStates]
@@ -39,7 +41,9 @@ function fakeObs(options: {
         case 'GetInputVolume':
           return { inputVolumeMul: 0.5 }
         case 'GetMediaInputStatus':
-          return { mediaState: mediaStates.shift() ?? 'OBS_MEDIA_STATE_ENDED' }
+          return {
+            mediaState: mediaStates.shift() ?? options.laterMediaState ?? 'OBS_MEDIA_STATE_ENDED'
+          }
         default:
           return {}
       }
@@ -52,13 +56,23 @@ function fakeObs(options: {
     openSession: async () => session,
     onChange: () => {},
     musicPlayer: options.musicPlayer,
-    sleep: async () => {}
+    // Why a real tick for endless songs: an instant sleep would spin the poll loop without yielding.
+    sleep: options.laterMediaState
+      ? () => new Promise((resolve) => setTimeout(resolve, 0))
+      : async () => {}
   })
   const musicVolumes = () =>
     calls
       .filter(([type, data]) => type === 'SetInputVolume' && data?.inputName === 'Spotify music')
       .map(([, data]) => Number(data?.inputVolumeMul))
-  return { player, calls, musicVolumes, closed: () => closed }
+  return { player, calls, mediaStates, musicVolumes, closed: () => closed }
+}
+
+async function until(check: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !check(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  expect(check()).toBe(true)
 }
 
 async function settle(player: SunoStreamPlayer): Promise<void> {
@@ -89,10 +103,14 @@ describe('SunoStreamPlayer', () => {
     })
 
     await settle(player)
-    expect(player.getState()).toEqual({ playing: null, busy: false, error: null })
+    expect(player.getState()).toEqual({ playing: null, busy: false, error: null, queue: [] })
     const volumes = musicVolumes()
     expect(volumes.at(11)).toBeCloseTo(0.06)
     expect(volumes.at(-1)).toBeCloseTo(0.5)
+    expect(calls.findLast(([type]) => type === 'SetInputSettings')?.[1]).toEqual({
+      inputName: SUNO_OBS_INPUT,
+      inputSettings: { local_file: '' }
+    })
     expect(closed()).toBe(1)
   })
 
@@ -181,5 +199,86 @@ describe('SunoStreamPlayer', () => {
     playing = true
     await player.stop()
     expect(events).toEqual(['pause'])
+  })
+
+  it('sets the Suno fader only when it creates the source, then leaves it to the streamer', async () => {
+    const sunoVolume = (calls: [string, Record<string, unknown> | undefined][]) =>
+      calls.filter(
+        ([type, data]) => type === 'SetInputVolume' && data?.inputName === SUNO_OBS_INPUT
+      )
+    const fresh = fakeObs({ mediaStates: ['OBS_MEDIA_STATE_ENDED'] })
+    await fresh.player.play('/music/Suno/song.mp3', 'song.mp3')
+    expect(sunoVolume(fresh.calls)).toHaveLength(1)
+    const existing = fakeObs({ hasSunoInput: true, mediaStates: ['OBS_MEDIA_STATE_ENDED'] })
+    await existing.player.play('/music/Suno/song.mp3', 'song.mp3')
+    expect(sunoVolume(existing.calls)).toHaveLength(0)
+  })
+
+  it('plays queued songs back to back and only brings the music back after the last one', async () => {
+    const { player, calls, mediaStates, musicVolumes } = fakeObs({
+      hasSunoInput: true,
+      mediaStates: [],
+      laterMediaState: 'OBS_MEDIA_STATE_PLAYING'
+    })
+    await player.enqueue('/music/Suno/a.mp3', 'a.mp3')
+    const queued = await player.enqueue('/music/Suno/b.mp3', 'b.mp3')
+    expect(queued).toMatchObject({ playing: 'a.mp3', queue: [{ fileName: 'b.mp3' }] })
+    const duckSteps = musicVolumes().length
+    expect(musicVolumes().at(-1)).toBeCloseTo(0.06)
+
+    mediaStates.push('OBS_MEDIA_STATE_ENDED')
+    await until(() => player.getState().playing === 'b.mp3')
+    expect(player.getState().queue).toEqual([])
+    // Spotify stayed ducked across the handover.
+    expect(musicVolumes()).toHaveLength(duckSteps)
+    expect(
+      calls
+        .filter(([type]) => type === 'SetInputSettings')
+        .map(([, data]) => Reflect.get(Object(data?.inputSettings), 'local_file'))
+    ).toEqual(['/music/Suno/a.mp3', '', '/music/Suno/b.mp3'])
+
+    mediaStates.push('OBS_MEDIA_STATE_ENDED')
+    await until(() => player.getState().playing === null && !player.getState().busy)
+    expect(musicVolumes().at(-1)).toBeCloseTo(0.5)
+  })
+
+  it('skips to the next song, and Stop keeps the rest of the queue', async () => {
+    const { player, musicVolumes } = fakeObs({
+      hasSunoInput: true,
+      mediaStates: [],
+      laterMediaState: 'OBS_MEDIA_STATE_PLAYING'
+    })
+    await player.enqueue('/music/Suno/a.mp3', 'a.mp3')
+    await player.enqueue('/music/Suno/b.mp3', 'b.mp3')
+    await player.enqueue('/music/Suno/c.mp3', 'c.mp3')
+    expect(await player.skip()).toMatchObject({ playing: 'b.mp3', queue: [{ fileName: 'c.mp3' }] })
+    expect(await player.stop()).toMatchObject({
+      playing: null,
+      busy: false,
+      error: null,
+      queue: [{ fileName: 'c.mp3' }]
+    })
+    expect(musicVolumes().at(-1)).toBeCloseTo(0.5)
+    expect(await player.skip()).toMatchObject({ playing: 'c.mp3', queue: [] })
+    await player.stop()
+  })
+
+  it('reorders and removes queued songs by id, even when one song is queued twice', async () => {
+    const { player } = fakeObs({
+      hasSunoInput: true,
+      mediaStates: [],
+      laterMediaState: 'OBS_MEDIA_STATE_PLAYING'
+    })
+    for (const name of ['a', 'b', 'c', 'b']) {
+      await player.enqueue(`/music/Suno/${name}.mp3`, `${name}.mp3`)
+    }
+    const names = (state: { queue: { fileName: string }[] }): string[] =>
+      state.queue.map((song) => song.fileName)
+    const [, , secondB] = player.getState().queue
+    expect(names(await player.moveInQueue(secondB.id, -1))).toEqual(['b.mp3', 'b.mp3', 'c.mp3'])
+    expect(names(await player.moveInQueue(secondB.id, -5))).toEqual(['b.mp3', 'b.mp3', 'c.mp3'])
+    expect(names(await player.removeFromQueue(secondB.id))).toEqual(['b.mp3', 'c.mp3'])
+    expect(player.getState().queue.some((song) => song.id === secondB.id)).toBe(false)
+    await player.stop()
   })
 })

@@ -84,6 +84,10 @@ export function registerSunoMusicHandlers(): void {
     'suno:getStreamState',
     'suno:playOnStream',
     'suno:stopOnStream',
+    'suno:enqueueOnStream',
+    'suno:skipOnStream',
+    'suno:removeFromStreamQueue',
+    'suno:moveInStreamQueue',
     'suno:hasSunoTab',
     'suno:getJob',
     'suno:createOnSuno',
@@ -124,6 +128,19 @@ export function registerSunoMusicHandlers(): void {
     return player.play(sunoTrackPath(directory, name), name)
   })
   ipcMain.handle('suno:stopOnStream', (): Promise<SunoStreamState> => player.stop())
+  ipcMain.handle('suno:enqueueOnStream', (_event, fileName: unknown): Promise<SunoStreamState> => {
+    const name = String(fileName)
+    return player.enqueue(sunoTrackPath(directory, name), name)
+  })
+  ipcMain.handle('suno:skipOnStream', (): Promise<SunoStreamState> => player.skip())
+  ipcMain.handle('suno:removeFromStreamQueue', (_event, id: unknown): Promise<SunoStreamState> =>
+    player.removeFromQueue(String(id))
+  )
+  ipcMain.handle(
+    'suno:moveInStreamQueue',
+    (_event, id: unknown, offset: unknown): Promise<SunoStreamState> =>
+      player.moveInQueue(String(id), Number(offset))
+  )
   ipcMain.handle('suno:hasSunoTab', (): boolean => driver.hasSunoTab())
   ipcMain.handle('suno:getJob', (): SunoCreateJob => driver.getJob())
   ipcMain.handle('suno:createOnSuno', (_event, draft: unknown): Promise<SunoCreateJob> => {

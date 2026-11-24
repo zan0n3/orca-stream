@@ -82,6 +82,15 @@ export class TwitchChatClient {
     }
   }
 
+  /** Seeds history saved before a restart; ignored once live messages have arrived or the channel changed. */
+  restoreMessages(channel: string, messages: TwitchChatMessage[]): void {
+    if (channel !== this.channel || this.messages.length > 0 || messages.length === 0) {
+      return
+    }
+    this.messages = messages.slice(-TWITCH_CHAT_MAX_MESSAGES)
+    this.emit()
+  }
+
   dispose(): void {
     this.teardownSocket()
     this.channel = null

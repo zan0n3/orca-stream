@@ -28,7 +28,12 @@ export type SunoStreamState = {
   busy: boolean
   /** Last OBS failure, shown in the Suno tab. */
   error: string | null
+  /** Songs waiting to play after the current one, in order. */
+  queue: SunoQueuedSong[]
 }
+
+/** `id` tells apart two queued copies of the same song. */
+export type SunoQueuedSong = { id: string; fileName: string }
 
 export const SUNO_TRACK_EXTENSIONS = ['.mp3', '.m4a', '.wav', '.ogg', '.flac'] as const
 

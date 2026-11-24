@@ -8,6 +8,7 @@ import {
   type SunoTrack
 } from '../../shared/suno-music'
 import {
+  DIALOG_OPEN_SCRIPT,
   LIST_CLIPS_SCRIPT,
   downloadMp3Script,
   fillAndCreateScript,
@@ -22,8 +23,13 @@ const DOWNLOAD_TIMEOUT_MS = 90_000
 const CLICK_ATTEMPTS = 2
 // Suno takes 5-10 s to prepare the MP3; re-clicking sooner could spend a second monthly download.
 const CLICK_SETTLE_MS = 15_000
+// Longer than the page scripts' own waits added up, so only a dead script trips it.
+const PAGE_SCRIPT_TIMEOUT_MS = 90_000
+const LIST_SCRIPT_TIMEOUT_MS = 15_000
 // Suno makes two takes per Create.
 const TAKES_PER_CREATE = 2
+const TAB_CLOSED =
+  'The Suno tab was closed. Open suno.com in a browser tab and Orca picks the song back up.'
 
 type PageClip = { id: string; title: string; duration: string }
 
@@ -31,6 +37,23 @@ type SunoWebDriverOptions = {
   directory: string
   onChange: (job: SunoCreateJob) => void
   sleep?: (ms: number) => Promise<void>
+}
+
+// Why: a page script's promise never settles when Suno navigates mid-run, which left Create stuck on "Filling in Suno…".
+export function runPageScript<T>(
+  page: Pick<WebContents, 'executeJavaScript'>,
+  script: string,
+  timeoutMs: number
+): Promise<T> {
+  const result: Promise<T> = page.executeJavaScript(script, true)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('The Suno tab stopped responding. Check it and try again.')),
+      timeoutMs
+    )
+  })
+  return Promise.race([result, timeout]).finally(() => clearTimeout(timer))
 }
 
 function isSunoPage(contents: WebContents): boolean {
@@ -71,7 +94,11 @@ export class SunoWebDriver {
     try {
       const page = await this.createPage()
       const before = new Set<string>(
-        await page.executeJavaScript(fillAndCreateScript({ ...draft, title }), true)
+        await runPageScript<string[]>(
+          page,
+          fillAndCreateScript({ ...draft, title }),
+          PAGE_SCRIPT_TIMEOUT_MS
+        )
       )
       this.setJob({ ...this.job, phase: 'generating' })
       void this.watch(page, before, title)
@@ -82,7 +109,7 @@ export class SunoWebDriver {
   }
 
   async togglePlay(clipId: string): Promise<void> {
-    await this.requirePage().executeJavaScript(togglePlayScript(clipId), true)
+    await runPageScript(this.requirePage(), togglePlayScript(clipId), LIST_SCRIPT_TIMEOUT_MS)
   }
 
   async download(clipId: string): Promise<SunoTrack> {
@@ -94,10 +121,14 @@ export class SunoWebDriver {
     this.setJob({ ...this.job, phase: 'downloading', error: null })
     try {
       const saved = this.nextDownload(page)
-      const point: { x: number; y: number } | null = await page.executeJavaScript(
+      const point = await runPageScript<{ x: number; y: number } | null>(
+        page,
         downloadMp3Script(clipId),
-        true
-      )
+        PAGE_SCRIPT_TIMEOUT_MS
+      ).catch((error: unknown) => {
+        saved.cancel()
+        throw error
+      })
       if (!point) {
         saved.cancel()
         throw new Error('Suno did not offer the MP3 download. Check the Suno tab.')
@@ -131,6 +162,19 @@ export class SunoWebDriver {
     return page
   }
 
+  private async reattachPage(): Promise<WebContents | null> {
+    const page = allWebContents.getAllWebContents().find(isSunoPage)
+    if (!page) {
+      return null
+    }
+    // Why /create: it lists the account's newest songs, which is where the takes appear.
+    const { pathname } = new URL(page.getURL())
+    if (!pathname.startsWith('/create')) {
+      await page.loadURL(SUNO_CREATE_URL).catch(() => {})
+    }
+    return page
+  }
+
   private async createPage(): Promise<WebContents> {
     const page = this.requirePage()
     if (!new URL(page.getURL()).pathname.startsWith('/create')) {
@@ -139,15 +183,28 @@ export class SunoWebDriver {
     return page
   }
 
-  private async watch(page: WebContents, before: Set<string>, title: string): Promise<void> {
+  private async watch(first: WebContents, before: Set<string>, title: string): Promise<void> {
     const startedAt = Date.now()
+    let page: WebContents | null = first
     try {
       while (Date.now() - startedAt < GENERATION_TIMEOUT_MS) {
         await this.sleep(POLL_MS)
-        if (page.isDestroyed()) {
-          throw new Error('The Suno tab was closed while the song was generating.')
+        // Why keep going: Suno generates server-side, so a reopened tab can still pick up the takes.
+        if (!page || page.isDestroyed()) {
+          page = await this.reattachPage()
+          if (!page) {
+            this.setJob({ ...this.job, error: TAB_CLOSED })
+            continue
+          }
+          this.setJob({ ...this.job, error: null })
         }
-        const clips: PageClip[] = await page.executeJavaScript(LIST_CLIPS_SCRIPT, true)
+        let clips: PageClip[]
+        try {
+          clips = await runPageScript<PageClip[]>(page, LIST_CLIPS_SCRIPT, LIST_SCRIPT_TIMEOUT_MS)
+        } catch {
+          // The page is mid-navigation; read it on the next poll.
+          continue
+        }
         // Why match the title: songs made elsewhere at the same time also appear as new rows.
         const wanted = title.trim().toLowerCase()
         const fresh = clips
@@ -188,9 +245,10 @@ export class SunoWebDriver {
           return
         }
       }
-      const dialogOpen: boolean = await page.executeJavaScript(
-        "Boolean(document.querySelector('[role=dialog]'))",
-        true
+      const dialogOpen = await runPageScript<boolean>(
+        page,
+        DIALOG_OPEN_SCRIPT,
+        LIST_SCRIPT_TIMEOUT_MS
       )
       if (!dialogOpen) {
         return

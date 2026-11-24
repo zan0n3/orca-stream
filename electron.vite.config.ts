@@ -294,6 +294,8 @@ export const electronViteConfig: UserConfig = {
           index: resolve('src/renderer/index.html'),
           popout: resolve('src/renderer/popout.html'),
           space: resolve('src/renderer/space.html'),
+          // Why: the stream desk (chat, Suno, audio, preview) is its own window with its own React root.
+          'stream-desk': resolve('src/renderer/stream-desk.html'),
           web: resolve('src/renderer/web-index.html')
         }
       }

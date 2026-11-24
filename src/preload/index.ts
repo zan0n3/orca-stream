@@ -102,6 +102,8 @@ import { e2eApi } from './api/diagnostics/e2e-bridge'
 import { mobileApi } from './api/mobile/mobile-bridge'
 import { agentStatusApi } from './api/agent-status/agent-status-bridge'
 import { speechApi } from './api/speech/speech-bridge'
+import { streamPreviewApi } from './api/stream-preview-bridge'
+import { youtubeChatApi } from './api/youtube-chat-bridge'
 
 installBrowserFindListener()
 
@@ -162,6 +164,8 @@ const api = {
   streamPrivacy: streamPrivacyApi,
   sunoMusic: sunoMusicApi,
   streamAudio: streamAudioApi,
+  streamPreview: streamPreviewApi,
+  youtubeChat: youtubeChatApi,
   localhostWorktreeLabels: localhostWorktreeLabelsApi,
   keybindings: keybindingsApi,
   codexAccounts: codexAccountsApi,

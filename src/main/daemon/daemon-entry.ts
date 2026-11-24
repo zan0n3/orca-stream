@@ -31,11 +31,14 @@ import { isWindowsProcessTableAvailable } from '../windows/windows-process-table
 import { leaseAppImageGenerationForCurrentProcess } from '../cli/appimage/appimage-generation-lease'
 import { createDaemonShutdownDeadline } from './launch/daemon-shutdown-deadline'
 import { setDaemonProcessName } from './daemon-process-name'
+import { closeInheritedTcpListeners } from './daemon-inherited-listener-cleanup'
 
 async function main(): Promise<void> {
   // The parent closes startup stderr after readiness; later EPIPE errors must not kill the daemon.
   process.stderr.on('error', () => {})
   setDaemonProcessName()
+  // Why first: before any PTY spawns, so no terminal child inherits main's CDP listen socket.
+  closeInheritedTcpListeners()
 
   const {
     socketPath,

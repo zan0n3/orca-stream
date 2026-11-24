@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { memo, useState } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
@@ -8,9 +8,9 @@ import { cn } from '@/lib/class-names'
 import {
   FADER_MAX_DB,
   FADER_MIN_DB,
-  type StreamAudioChannel,
-  type StreamAudioLevel
+  type StreamAudioChannel
 } from '../../../../shared/stream-audio'
+import { useStreamAudioLevel } from './stream-audio-level-store'
 
 const METER_FLOOR_DB = -60
 
@@ -25,7 +25,15 @@ function formatFader(db: number): string {
   return db <= FADER_MIN_DB ? '−∞' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`
 }
 
-function LevelMeter({ level }: { level: StreamAudioLevel | undefined }): React.JSX.Element {
+function LevelMeter({
+  inputName,
+  muted
+}: {
+  inputName: string
+  muted: boolean
+}): React.JSX.Element {
+  const live = useStreamAudioLevel(inputName)
+  const level = muted ? undefined : live
   const peak = level?.peakDb ?? Number.NEGATIVE_INFINITY
   const rms = level?.rmsDb ?? Number.NEGATIVE_INFINITY
   return (
@@ -45,16 +53,15 @@ function LevelMeter({ level }: { level: StreamAudioLevel | undefined }): React.J
   )
 }
 
-function ChannelStrip({
+// Why memo: the parent re-renders on every OBS state change; strips only care about their own channel.
+const ChannelStrip = memo(function ChannelStrip({
   channel,
-  level,
   onVolume,
   onMuted
 }: {
   channel: StreamAudioChannel
-  level: StreamAudioLevel | undefined
-  onVolume: (volumeDb: number) => void
-  onMuted: (muted: boolean) => void
+  onVolume: (inputName: string, volumeDb: number) => void
+  onMuted: (inputName: string, muted: boolean) => void
 }): React.JSX.Element {
   const [dragging, setDragging] = useState<number | null>(null)
   const fader = Math.max(FADER_MIN_DB, Math.min(FADER_MAX_DB, channel.volumeDb))
@@ -76,7 +83,7 @@ function ChannelStrip({
               size="icon-xs"
               aria-label={muteLabel}
               aria-pressed={channel.muted}
-              onClick={() => onMuted(!channel.muted)}
+              onClick={() => onMuted(channel.name, !channel.muted)}
             >
               {channel.muted ? <VolumeX className="text-destructive" /> : <Volume2 />}
             </Button>
@@ -104,37 +111,29 @@ function ChannelStrip({
         )}
         onValueChange={([value]) => setDragging(value)}
         onValueCommit={([value]) => {
-          onVolume(value)
+          onVolume(channel.name, value)
           setDragging(null)
         }}
       />
-      <LevelMeter level={channel.muted ? undefined : level} />
+      <LevelMeter inputName={channel.name} muted={channel.muted} />
     </li>
   )
-}
+})
 
 /** Every OBS input with audio: mute, fader (−60 to 0 dB) and a live post-fader meter. */
 export function StreamAudioMixboard({
   channels,
-  levels,
   onVolume,
   onMuted
 }: {
   channels: StreamAudioChannel[]
-  levels: Record<string, StreamAudioLevel>
   onVolume: (inputName: string, volumeDb: number) => void
   onMuted: (inputName: string, muted: boolean) => void
 }): React.JSX.Element {
   return (
     <ul className="space-y-1">
       {channels.map((channel) => (
-        <ChannelStrip
-          key={channel.name}
-          channel={channel}
-          level={levels[channel.name]}
-          onVolume={(volumeDb) => onVolume(channel.name, volumeDb)}
-          onMuted={(muted) => onMuted(channel.name, muted)}
-        />
+        <ChannelStrip key={channel.name} channel={channel} onVolume={onVolume} onMuted={onMuted} />
       ))}
     </ul>
   )

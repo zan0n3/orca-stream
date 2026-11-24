@@ -8,17 +8,17 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status })
 }
 
-function setup(route: Route, initial: StoredTwitchAuth | null = null) {
+async function setup(route: Route, initial: StoredTwitchAuth | null = null) {
   let stored = initial
   let clock = 1_000_000
   const states: TwitchChatAuthState[] = []
   const calls: { url: string; init: RequestInit }[] = []
   const store = {
-    read: () => stored,
-    save: vi.fn((auth: StoredTwitchAuth) => {
+    read: async () => stored,
+    save: vi.fn(async (auth: StoredTwitchAuth) => {
       stored = auth
     }),
-    clear: vi.fn(() => {
+    clear: vi.fn(async () => {
       stored = null
     })
   }
@@ -37,6 +37,7 @@ function setup(route: Route, initial: StoredTwitchAuth | null = null) {
       clock += ms
     }
   })
+  await sender.whenLoaded()
   return {
     sender,
     states,
@@ -63,7 +64,7 @@ const sentOk = { status: 200, body: { data: [{ message_id: 'm1', is_sent: true }
 describe('TwitchChatSender', () => {
   it('signs in with the device code once the user approves it', async () => {
     let polls = 0
-    const { sender, states, stored } = setup((url) => {
+    const { sender, states, stored } = await setup((url) => {
       if (url.endsWith('/oauth2/device')) {
         return {
           status: 200,
@@ -95,7 +96,7 @@ describe('TwitchChatSender', () => {
   })
 
   it('reports a missing client ID without calling Twitch', async () => {
-    const { sender, calls } = setup(() => ({ status: 500, body: {} }))
+    const { sender, calls } = await setup(() => ({ status: 500, body: {} }))
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test reaches into private options to blank the client ID.
     ;(sender as unknown as { options: { getClientId: () => null } }).options.getClientId = () =>
       null
@@ -104,7 +105,7 @@ describe('TwitchChatSender', () => {
   })
 
   it('sends to the signed-in channel owner without a user lookup', async () => {
-    const { sender, calls } = setup(() => sentOk, { ...signedIn, login: 'somechannel' })
+    const { sender, calls } = await setup(() => sentOk, { ...signedIn, login: 'somechannel' })
     expect(await sender.send('  hello chat  ')).toEqual({ ok: true })
     expect(calls).toHaveLength(1)
     expect(JSON.parse(String(calls[0].init.body))).toEqual({
@@ -115,7 +116,7 @@ describe('TwitchChatSender', () => {
   })
 
   it('looks up another channel once and caches it', async () => {
-    const { sender, calls } = setup(
+    const { sender, calls } = await setup(
       (url) =>
         url.includes('/helix/users')
           ? { status: 200, body: { data: [{ id: '7', login: 'somechannel' }] } }
@@ -128,7 +129,7 @@ describe('TwitchChatSender', () => {
   })
 
   it('refreshes an expired token before sending', async () => {
-    const { sender, stored, advance } = setup(
+    const { sender, stored, advance } = await setup(
       (url) =>
         url.endsWith('/oauth2/token')
           ? {
@@ -147,7 +148,7 @@ describe('TwitchChatSender', () => {
 
   it('retries once with a refreshed token after a 401', async () => {
     let sends = 0
-    const { sender } = setup(
+    const { sender } = await setup(
       (url) => {
         if (url.endsWith('/oauth2/token')) {
           return {
@@ -165,7 +166,7 @@ describe('TwitchChatSender', () => {
   })
 
   it('signs out when the refresh token is dead', async () => {
-    const { sender, store, advance } = setup(
+    const { sender, store, advance } = await setup(
       () => ({ status: 400, body: { message: 'Invalid refresh token' } }),
       signedIn
     )
@@ -177,7 +178,7 @@ describe('TwitchChatSender', () => {
   })
 
   it('surfaces a dropped message reason', async () => {
-    const { sender } = setup(
+    const { sender } = await setup(
       () => ({
         status: 200,
         body: {
@@ -196,7 +197,7 @@ describe('TwitchChatSender', () => {
   })
 
   it('refuses empty, too long, and signed-out sends locally', async () => {
-    const { sender, calls } = setup(() => sentOk)
+    const { sender, calls } = await setup(() => sentOk)
     expect((await sender.send('   ')).ok).toBe(false)
     expect((await sender.send('x'.repeat(501))).ok).toBe(false)
     expect((await sender.send('hi')).ok).toBe(false)

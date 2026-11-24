@@ -42,12 +42,24 @@ function checkCopy(id: StreamAudioCheckId): { title: string; how: string; prompt
           'Listening to the music…'
         )
       }
+    case 'suno':
+      return {
+        title: translate('auto.components.right.sidebar.StreamAudio.sunoTitle', 'Suno check'),
+        how: translate(
+          'auto.components.right.sidebar.StreamAudio.sunoHow',
+          'Send a song to stream from the Suno tab, then run this and stay quiet for 6 seconds.'
+        ),
+        prompt: translate(
+          'auto.components.right.sidebar.StreamAudio.sunoPrompt',
+          'Listening to the Suno song…'
+        )
+      }
     case 'balance':
       return {
         title: translate('auto.components.right.sidebar.StreamAudio.balanceTitle', 'Voice + music'),
         how: translate(
           'auto.components.right.sidebar.StreamAudio.balanceHow',
-          'Keep the music playing and talk for 8 seconds; your voice should sit well above it.'
+          'Keep the music or a Suno song playing and talk for 8 seconds; your voice should sit above it.'
         ),
         prompt: translate(
           'auto.components.right.sidebar.StreamAudio.balancePrompt',

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import type { StreamAudioChannel } from './stream-audio'
 import {
   analyzeBalance,
   analyzeMusic,
   analyzeSetup,
+  analyzeSuno,
   analyzeVoice,
   summarizeWindow,
-  type StreamAudioChannel,
   type StreamAudioWindow
-} from './stream-audio'
+} from './stream-audio-checks'
 
 const mic: StreamAudioChannel = {
   name: 'Fifine microphone',
@@ -123,5 +124,28 @@ describe('analyzeSetup', () => {
       suno: null
     })
     expect(findings.every((finding) => finding.status === 'pass')).toBe(true)
+  })
+})
+
+describe('analyzeSuno', () => {
+  const suno: StreamAudioChannel = {
+    name: 'Orca Suno track',
+    kind: 'ffmpeg_source',
+    volumeDb: -25,
+    muted: false
+  }
+
+  it('aims a featured song 8 dB under the voice, louder than a bed', () => {
+    expect(analyzeSuno(suno, heard(-26))[0].status).toBe('pass')
+    expect(analyzeSuno(suno, heard(-45))[0]).toMatchObject({
+      status: 'warn',
+      suggestion: { input: 'Orca Suno track', volumeDb: -6 }
+    })
+    expect(analyzeSuno(suno, heard(-90))[0].message).toContain('Send to stream')
+  })
+
+  it('balances voice against a Suno song with a smaller gap', () => {
+    expect(analyzeBalance(mic, heard(-18), suno, heard(-26), 8)[0].status).toBe('pass')
+    expect(analyzeBalance(mic, heard(-18), suno, heard(-26))[0].status).toBe('warn')
   })
 })

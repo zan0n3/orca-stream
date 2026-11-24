@@ -1,5 +1,9 @@
 import { ipcRenderer } from 'electron'
-import type { StreamModeState, StreamOverlayStatus } from '../../shared/stream-overlay'
+import type {
+  StreamDeskDashboard,
+  StreamModeState,
+  StreamOverlayStatus
+} from '../../shared/stream-overlay'
 import type { StreamPrivacyState } from '../../shared/stream-privacy'
 import type { PreloadApi } from '../api-types'
 
@@ -10,6 +14,14 @@ export const streamOverlayApi = {
       callback(status)
     ipcRenderer.on('streamOverlay:statusChanged', listener)
     return () => ipcRenderer.removeListener('streamOverlay:statusChanged', listener)
+  },
+  getDashboard: (): Promise<StreamDeskDashboard> =>
+    ipcRenderer.invoke('streamOverlay:getDashboard'),
+  onDashboardChanged: (callback: (dashboard: StreamDeskDashboard) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, dashboard: StreamDeskDashboard): void =>
+      callback(dashboard)
+    ipcRenderer.on('streamOverlay:dashboardChanged', listener)
+    return () => ipcRenderer.removeListener('streamOverlay:dashboardChanged', listener)
   }
 } satisfies PreloadApi['streamOverlay']
 
@@ -18,6 +30,7 @@ export const streamModeApi = {
   start: (): Promise<StreamModeState> => ipcRenderer.invoke('streamMode:start'),
   stop: (): Promise<StreamModeState> => ipcRenderer.invoke('streamMode:stop'),
   openHooksFolder: (): Promise<void> => ipcRenderer.invoke('streamMode:openHooksFolder'),
+  openDesk: (): Promise<void> => ipcRenderer.invoke('streamMode:openDesk'),
   onChanged: (callback: (state: StreamModeState) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: StreamModeState): void =>
       callback(state)

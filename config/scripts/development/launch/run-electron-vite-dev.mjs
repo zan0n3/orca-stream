@@ -51,6 +51,7 @@ import {
   getDevBundlePlistPatches,
   getDevHelperPlistPatches
 } from '../electron-bundle-cache/dev-electron-bundle-identity.mjs'
+import { buildElectronViteArgs } from './electron-vite-preview-args.mjs'
 
 // Clear inherited ELECTRON_RUN_AS_NODE from Electron-hosted terminals or child boots plain Node and returns npm electron stub.
 delete process.env.ELECTRON_RUN_AS_NODE
@@ -584,7 +585,7 @@ if (!isHelpOrVersion) {
   forwardedExtras = ports.forwardedExtras
   announceDevInstance({ repoRoot, profile: devProfile, ...ports })
 }
-const forwardedArgs = ['dev', ...forwardedRaw, ...forwardedExtras]
+const forwardedArgs = buildElectronViteArgs(forwardedRaw, forwardedExtras)
 const child = spawn(process.execPath, [electronViteCli, ...forwardedArgs], {
   stdio: 'inherit',
   env: withDevRolldownRuntimeEnv(process.env),

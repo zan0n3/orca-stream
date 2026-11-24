@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, webContents } from 'electron'
 import {
   STREAM_AUDIO_CHECK_IDS,
   type StreamAudioCheckId,
@@ -14,7 +14,7 @@ function checkId(value: unknown): StreamAudioCheckId | undefined {
   return STREAM_AUDIO_CHECK_IDS.find((id) => id === value)
 }
 
-function send(channel: string, payload: StreamAudioState | Record<string, StreamAudioLevel>): void {
+function send(channel: string, payload: StreamAudioState): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
       window.webContents.send(channel, payload)
@@ -23,13 +23,26 @@ function send(channel: string, payload: StreamAudioState | Record<string, Stream
 }
 
 export function registerStreamAudioHandlers(): void {
+  let lastLevels: Record<string, StreamAudioLevel> | null = null
   const mixer = new StreamAudioMixer({
     openSession: async (options) => {
       const config = await readObsWebsocketConfig()
       return openObsSession(config.url, config.password, options)
     },
     onState: (state) => send('streamAudio:changed', state),
-    onLevels: (levels) => send('streamAudio:levels', levels)
+    // Why watchers only, and only new readings: the mixer re-sends its latest levels 10x a second.
+    onLevels: (levels) => {
+      if (levels === lastLevels) {
+        return
+      }
+      lastLevels = levels
+      for (const id of watching) {
+        const contents = webContents.fromId(id)
+        if (contents && !contents.isDestroyed()) {
+          contents.send('streamAudio:levels', levels)
+        }
+      }
+    }
   })
   // Why per renderer: a reloaded or closed window never sends unwatch, so release it on destroy.
   const watching = new Set<number>()

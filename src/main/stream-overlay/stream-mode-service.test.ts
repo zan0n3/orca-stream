@@ -19,6 +19,10 @@ function fakeWindow() {
   const handlers: Record<string, () => void> = {}
   const window = {
     closed: false,
+    focused: 0,
+    focus: () => {
+      window.focused++
+    },
     isDestroyed: () => window.closed,
     close: () => {
       window.closed = true
@@ -130,13 +134,23 @@ describe('StreamModeService', () => {
     })
   })
 
-  it('ignores scripts that are not executable and goes live without a chat window when the overlay never starts', async () => {
+  it('ignores scripts that are not executable and still opens the stream desk when the overlay never starts', async () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'stream-hooks-'))
     writeFileSync(path.join(directory, 'stream-start'), '#!/bin/sh\n')
     const { service, windows, runHook } = setup({ hooksDirectory: directory, url: null })
     await service.start()
     expect(runHook).not.toHaveBeenCalled()
-    expect(windows).toHaveLength(0)
+    // Why: the desk reads IPC, not the overlay server, so it opens either way.
+    expect(windows).toHaveLength(1)
     expect(service.getState().active).toBe(true)
+  })
+
+  it('opens the desk on demand without going live, and reuses it', () => {
+    const { service, windows } = setup({})
+    service.openDesk()
+    service.openDesk()
+    expect(windows).toHaveLength(1)
+    expect(windows[0].focused).toBe(1)
+    expect(service.getState().active).toBe(false)
   })
 })
