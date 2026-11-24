@@ -1,3 +1,4 @@
+import { SourceControlBranchPicker } from '../branches/SourceControlBranchPicker'
 import { BulkActionBar } from '../commit/bulk-action-bar'
 import { SourceControlHeaderToolbar } from './header-toolbar'
 import { SourceControlNotesShelf } from '../notes/notes-shelf'
@@ -66,6 +67,11 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
         onKeyDown={handleSourceControlKeyDown}
       >
         <SourceControlHeaderToolbar
+          headControl={
+            gitIdentityDisplay?.kind === 'branch' ? (
+              <SourceControlBranchPicker model={model} />
+            ) : undefined
+          }
           filterQuery={filterQuery}
           filterExpanded={filterExpanded}
           onFilterQueryChange={setFilterQuery}
@@ -93,6 +99,23 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
           compareBaseRef={compareBaseRef}
           headDisplay={gitIdentityDisplay}
           manualReviewUrl={manualReviewUrl}
+          rebase={
+            model.baseRebaseState.kind === 'none'
+              ? null
+              : {
+                  state: model.baseRebaseState,
+                  isRebasing:
+                    model.isRemoteOperationActive && model.inFlightRemoteOpKind === 'rebase',
+                  isAbortingRebase: model.isAbortingOperation,
+                  isContinuingRebase: model.isContinuingRebase,
+                  isRetryingRebaseInspect: model.isRetryingRebaseInspect,
+                  hasGitOwner: !!model.activeRepoTarget,
+                  onRebase: () => model.handleActionInvoke('rebase_base'),
+                  onAbortRebase: () => void model.handleAbortRebase(),
+                  onContinueRebase: () => void model.handleContinueRebase(),
+                  onRetryRebaseInspect: model.handleRetryRebaseInspect
+                }
+          }
         />
 
         {activeWorktreeId && worktreePath && diffCommentCount > 0 && (

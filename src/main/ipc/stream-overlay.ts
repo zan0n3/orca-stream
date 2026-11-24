@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain } from 'electron'
-import { writeSecureFile } from '../../shared/secure-file'
+import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import type { Store } from '../persistence/loading-store/store'
-import type { GlobalSettings } from '../../shared/global-settings-types'
+import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type { TwitchChatSnapshot } from '../../shared/twitch-chat-types'
 import {
   buildStreamOverlayUrl,
@@ -12,7 +12,7 @@ import {
   type StreamOverlayPage,
   type StreamOverlayStatus
 } from '../../shared/stream-overlay'
-import { agentHookServer } from '../agent-hooks/server'
+import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { projectStreamOverlayAgents } from '../stream-overlay/stream-overlay-agents'
 import { setStreamPrivacy } from './stream-privacy'
 import { setStreamMode } from './stream-mode'

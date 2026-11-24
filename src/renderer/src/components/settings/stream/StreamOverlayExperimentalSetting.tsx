@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import type { GlobalSettings } from '../../../../../shared/global-settings-types'
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import {
   DEFAULT_STREAM_OVERLAY_PORT,
   buildMaskedStreamOverlayUrl,
@@ -10,11 +10,12 @@ import {
   type StreamOverlayStatus
 } from '../../../../../shared/stream-overlay'
 import { translate } from '@/i18n/i18n'
-import { isWebClientLocation } from '@/lib/web-client-location'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { Button } from '../../ui/button'
 import { Label } from '../../ui/label'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { NumberField, SettingsSwitch } from '../form-controls/SettingsFormControls'
+import { NumberField } from '../form-controls/SettingsFormControls'
+import { Switch } from '../../ui/switch'
 import { getStreamOverlaySearchEntry } from './stream-overlay-search-entry'
 
 type StreamOverlayExperimentalSettingProps = {
@@ -130,13 +131,13 @@ export function StreamOverlayExperimentalSetting({
             )}
           </p>
         </div>
-        <SettingsSwitch
+        <Switch
           checked={enabled}
-          ariaLabel={translate(
+          aria-label={translate(
             'auto.components.settings.streamOverlay.toggleLabel',
             'Toggle OBS overlays'
           )}
-          onChange={() => updateSettings({ experimentalStreamOverlay: !enabled })}
+          onCheckedChange={() => updateSettings({ experimentalStreamOverlay: !enabled })}
         />
       </div>
       {enabled ? (

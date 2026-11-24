@@ -1,22 +1,24 @@
-import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/non-secure-context-uuid'
+import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { agentSessionUsageAccountLabel } from '../../../../../shared/agent-session/lifecycle/accounts/agent-session-usage-account-label'
 import { useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { translate } from '@/i18n/i18n'
-import { useAppStore } from '@/store'
+import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import type {
-  AgentSessionAccountUsage,
-  AgentSessionUsageAccount
-} from '../../../../../shared/agent-session/agent-session-account-usage'
-import type { CodexRateLimitResetOutcome } from '../../../../../shared/rate-limit-types'
-import type { RuntimeClientTarget } from '../../../../../shared/runtime-client-target'
-import { normalizeUsagePercentageDisplay } from '../../../../../shared/usage-percentage-display'
-import { getProviderDisplayName } from '../../../../../shared/usage-provider-windows'
-import { ProviderIdentityCard } from '../../status-bar/ProviderIdentityCard'
-import { CodexResetConfirmation, CodexResetCredits } from '../../status-bar/CodexResetCredits'
-import { formatResetCreditExpiry, ProviderIcon } from '../../status-bar/tooltip'
+import type { AgentSessionAccountUsage } from '../../../../../shared/agent-session/lifecycle/accounts/agent-session-account-usage'
+import type { CodexRateLimitResetOutcome } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
+import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import { ProviderIdentityCard } from '../../status-bar/accounts/ProviderIdentityCard'
+import {
+  CodexResetConfirmation,
+  CodexResetCredits
+} from '../../status-bar/accounts/CodexResetCredits'
+import { formatResetCreditExpiry, ProviderIcon } from '../../status-bar/usage/provider-usage-panel'
 
 type UsageResult = Extract<AgentSessionAccountUsage, { status: 'ok' }>
 
@@ -42,22 +44,6 @@ function resetOutcomeNotice(outcome: CodexRateLimitResetOutcome): string {
   }
 }
 
-function chatAccountLabel(account: AgentSessionUsageAccount): string {
-  switch (account.kind) {
-    case 'system':
-      return translate('auto.components.status.bar.StatusBar.c676918adc', 'System default')
-    case 'managed':
-      return (
-        account.email || translate('auto.lib.codex.session.restart.9f0b1c2d3e', 'Codex account')
-      )
-    case 'shared':
-      return (
-        account.email ||
-        translate('components.native-chat.usage.sharedAccount', 'Current shared account')
-      )
-  }
-}
-
 export function NativeChatAccountUsageCard({
   result,
   notice,
@@ -69,29 +55,27 @@ export function NativeChatAccountUsageCard({
   target: RuntimeClientTarget
   onRetry: (notice?: string | null) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const display = normalizeUsagePercentageDisplay(useAppStore((s) => s.usagePercentageDisplay))
   const message =
     result === null
       ? null
       : result.status === 'failed'
-        ? translate(
-            'components.native-chat.usage.failed',
-            'Codex usage couldn’t be loaded. Try again.'
-          )
+        ? t('components.native-chat.usage.failed', 'Codex usage couldn’t be loaded. Try again.')
         : result.status === 'unsupported'
           ? result.reason === 'codexVersion'
-            ? translate(
+            ? t(
                 'components.native-chat.usage.codexVersion',
                 'This Codex version doesn’t report usage. Update Codex.'
               )
-            : translate(
+            : t(
                 'components.native-chat.usage.apiKeyAuth',
                 'Codex usage isn’t available with an API key. Sign in to Codex with a ChatGPT account to view usage.'
               )
           : null
   const accountHeading = (
     <div className="mb-2 text-xs text-muted-foreground">
-      {translate('components.native-chat.usage.account', 'Account used by this chat')}
+      {t('components.native-chat.usage.account', 'Account used by this chat')}
     </div>
   )
   return (
@@ -106,7 +90,7 @@ export function NativeChatAccountUsageCard({
           {accountHeading}
           <ProviderIdentityCard
             p={result.rateLimits}
-            accountLabel={chatAccountLabel(result.account)}
+            accountLabel={agentSessionUsageAccountLabel(result.account, t)}
             usagePercentageDisplay={display}
             footer={<ChatUsageReset result={result} target={target} onRefresh={onRetry} />}
           />
@@ -116,7 +100,7 @@ export function NativeChatAccountUsageCard({
           {message}
           {result?.status === 'failed' ? (
             <Button variant="outline" size="xs" onClick={() => onRetry(notice)}>
-              {translate('components.native-chat.usage.retry', 'Retry')}
+              {t('components.native-chat.usage.retry', 'Retry')}
             </Button>
           ) : null}
         </div>
@@ -129,6 +113,7 @@ export function NativeChatAccountUsageCard({
 
 /** The loaded card's layout with one usage window, so loading shows roughly the loaded size. */
 function LoadingUsageCard(): React.JSX.Element {
+  const t = useTranslate()
   const line = 'block rounded bg-foreground/10'
   return (
     <div className="w-full space-y-2 text-xs" aria-busy="true">
@@ -139,7 +124,7 @@ function LoadingUsageCard(): React.JSX.Element {
         </div>
         <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
           <Loader2 className="size-3 animate-spin" />
-          {translate('components.native-chat.usage.loading', 'Loading Codex usage…')}
+          {t('components.native-chat.usage.loading', 'Loading Codex usage…')}
         </span>
       </div>
       <Card size="sm">
@@ -168,6 +153,7 @@ function ChatUsageReset({
   target: RuntimeClientTarget
   onRefresh: (notice: string | null) => void
 }): React.JSX.Element | null {
+  const t = useTranslate()
   const [confirm, setConfirm] = useState(false)
   const [skip, setSkip] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -216,7 +202,8 @@ function ChatUsageReset({
         resetCreditCount={count}
         resetCreditExpiry={formatResetCreditExpiry(
           result.reset?.expiresAt ?? credits?.nextExpiresAt,
-          count
+          count,
+          t
         )}
         canRedeemReset={result.reset !== undefined}
         isRedeemingReset={busy}
@@ -231,19 +218,19 @@ function ChatUsageReset({
       />
       {failed ? (
         <div className="mt-2 flex items-center gap-2 text-xs">
-          {translate(
+          {t(
             'components.native-chat.usage.resetFailed',
             'Codex limits couldn’t be reset. Try again.'
           )}
           <Button variant="outline" size="xs" onClick={() => void redeem()} disabled={busy}>
-            {translate('components.native-chat.usage.retry', 'Retry')}
+            {t('components.native-chat.usage.retry', 'Retry')}
           </Button>
         </div>
       ) : null}
       <CodexResetConfirmation
         open={confirm}
         onOpenChange={setConfirm}
-        accountLabel={chatAccountLabel(result.account)}
+        accountLabel={agentSessionUsageAccountLabel(result.account, t)}
         skipFutureResetConfirm={skip}
         onSkipChange={setSkip}
         isRedeemingReset={busy}

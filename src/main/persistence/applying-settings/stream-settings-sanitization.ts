@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../shared/global-settings-types'
+import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { normalizeStreamOverlayPort } from '../../../shared/stream-overlay'
 
 /** Twitch chat and OBS overlay settings, sanitized in place on `sanitizedUpdates`. */

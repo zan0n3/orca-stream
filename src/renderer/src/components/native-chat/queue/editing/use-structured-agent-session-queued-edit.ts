@@ -1,10 +1,10 @@
-import type { QueuedEditLeaseLoss } from '../../../../../../shared/queued-message-edit-lease'
-import { queuedEditPublicationKey } from '../../../../../../shared/queued-message-edit-publication'
+import type { QueuedEditLeaseLoss } from '../../../../../../shared/native-chat/input/queued-messages/queued-message-edit-lease'
+import { queuedEditPublicationKey } from '../../../../../../shared/native-chat/input/queued-messages/queued-message-edit-publication'
 // Edit inside the card while prompts own the composer; host owns durable content, this pane owns typing, a delivery hold lease and compare-and-set Save.
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { structuredAgentSessionHostKey } from '@/runtime/structured-agent-session-host-capability'
+import { structuredAgentSessionHostKey } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import type { AgentSessionQueuedMessageUpdateResult } from '../../../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import { agentSessionSendBodyFingerprint } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import {
@@ -12,7 +12,7 @@ import {
   queuedEditChangedNotice,
   queuedMessageEditableText,
   queuedMessageWithEdit
-} from '../../../../../../shared/queued-message-edit'
+} from '../../../../../../shared/native-chat/input/queued-messages/queued-message-edit'
 import { queuedEditNotice } from './queued-message-edit-notices'
 import {
   createNativeChatQueuedEditDraft,
@@ -24,17 +24,15 @@ import {
 } from './native-chat-queued-edit-draft'
 import { nativeChatQueuedEditValueKey } from './native-chat-queued-edit-value'
 import { settleNativeChatQueuedEdit } from './native-chat-queued-edit-outcome'
-import { readNativeChatComposerDraft } from '../../native-chat-composer-draft-store'
+import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
 import { structuredSessionOperationId } from '../../session/structured/writes/structured-agent-session-operation-id'
 import { startQueuedEditLease } from './structured-agent-session-queued-edit-lease'
 import {
   useNativeChatQueuedEditLifetime,
   nativeChatQueuedEditSaving,
-  nativeChatQueuedEditEditor
-} from './native-chat-queued-edit-session'
-import type {
-  StructuredQueuedEditArgs,
-  NativeChatQueuedEditSession as Edit
+  nativeChatQueuedEditEditor,
+  type StructuredQueuedEditArgs,
+  type NativeChatQueuedEditSession as Edit
 } from './native-chat-queued-edit-session'
 
 export function useStructuredAgentSessionQueuedEdit(args: StructuredQueuedEditArgs) {

@@ -2,14 +2,17 @@ import type {
   GitForkSyncExpectedUpstream,
   GitForkSyncResult
 } from '../../../../../shared/git/remotes/git-fork-sync'
-import type { GitUpstreamStatus } from '../../../../../shared/git/status/git-status-types'
+import type {
+  GitUpstreamStatus,
+  RebaseFromBaseResult
+} from '../../../../../shared/git/status/git-status-types'
 import { REBASE_FROM_BASE_RPC_TIMEOUT_MS } from '../../../../../shared/git/remotes/git-rebase-source'
 import type { GitPushTarget } from '../../../../../shared/worktree/types'
 import { resolveLocalWorktreePath, type RuntimeGitContext } from './runtime-git-client-context'
 import { translate } from '@/i18n/i18n'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
 import { RuntimeRpcCallError } from '../../rpc/calls/runtime-rpc-result'
-import { toRuntimeWorktreeSelector } from '../../runtime-worktree-selector'
+import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
 export async function abortRuntimeGitMerge(context: RuntimeGitContext): Promise<void> {
   const target = context.target
@@ -47,7 +50,8 @@ export async function abortRuntimeGitRebase(context: RuntimeGitContext): Promise
 
 export async function getRuntimeGitUpstreamStatus(
   context: RuntimeGitContext,
-  pushTarget?: GitPushTarget
+  pushTarget?: GitPushTarget,
+  options?: { background?: boolean }
 ): Promise<GitUpstreamStatus> {
   const target = context.target
   if (target.kind === 'local' || !context.worktreeId) {
@@ -64,7 +68,7 @@ export async function getRuntimeGitUpstreamStatus(
       worktree: toRuntimeWorktreeSelector(context.worktreeId),
       ...(pushTarget ? { pushTarget } : {})
     },
-    { timeoutMs: 15_000 }
+    { timeoutMs: 15_000, background: options?.background }
   )
 }
 
@@ -166,17 +170,17 @@ export async function fastForwardRuntimeGit(
 export async function rebaseRuntimeGitFromBase(
   context: RuntimeGitContext,
   baseRef: string
-): Promise<void> {
+): Promise<RebaseFromBaseResult> {
   const target = context.target
   if (target.kind === 'local' || !context.worktreeId) {
-    await window.api.git.rebaseFromBase({
+    return window.api.git.rebaseFromBase({
       worktreePath: resolveLocalWorktreePath(context),
       baseRef,
       connectionId: context.connectionId
     })
-    return
   }
-  await callRuntimeRpc(
+  // Older hosts answer { ok: true } only, which reads as no autostash conflict.
+  return callRuntimeRpc<RebaseFromBaseResult>(
     target,
     'git.rebaseFromBase',
     { worktree: toRuntimeWorktreeSelector(context.worktreeId), baseRef },

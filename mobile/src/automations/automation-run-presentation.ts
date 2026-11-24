@@ -1,7 +1,7 @@
 import {
   AUTOMATION_RUN_FAILURE_COPY as EN,
   type AutomationRunFailureCode
-} from '../../../src/shared/automation-run-failure-copy'
+} from '../../../src/shared/automations/history/automation-run-failure-copy'
 import { translate } from '../i18n/mobile-i18n'
 import { getUiIntlLocale } from '../i18n/ui-intl-locale'
 import type { MobileAutomationRun } from './automation-reply-schema'
@@ -144,6 +144,17 @@ const COPY: Record<
     const distro = params?.distro
     return typeof distro === 'string'
       ? translate('automations.runFailures.wslDistroStopped', EN.wslDistroStopped, { distro })
+      : null
+  },
+  botsOff: () => translate('automations.runFailures.botsOff', EN.botsOff),
+  botsOffByTeam: () => translate('automations.runFailures.botsOffByTeam', EN.botsOffByTeam),
+  botMissing: () => translate('automations.runFailures.botMissing', EN.botMissing),
+  botFolderMissing: () =>
+    translate('automations.runFailures.botFolderMissing', EN.botFolderMissing),
+  botPaused: (params) => {
+    const bot = params?.bot
+    return typeof bot === 'string'
+      ? translate('automations.runFailures.botPaused', EN.botPaused, { bot })
       : null
   }
 }

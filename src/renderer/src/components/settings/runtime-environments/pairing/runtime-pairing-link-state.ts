@@ -1,4 +1,4 @@
-import type { RuntimePairingReach } from '../../../../../../shared/runtime-pairing-reach'
+import type { RuntimePairingReach } from '../../../../../../shared/remote-runtime/pairing/runtime-pairing-reach'
 
 export const RUNTIME_PAIRING_LOOPBACK_ADDRESS = '127.0.0.1'
 
@@ -7,12 +7,6 @@ export type RuntimePairingIntent = 'another' | 'local' | 'custom'
 // Only explicit local intent forbids network reach; custom loopback addresses may front SSH/reverse-proxy tunnels.
 export function runtimePairingReachForIntent(intent: RuntimePairingIntent): RuntimePairingReach {
   return intent === 'local' ? 'this-computer' : 'network'
-}
-
-export type RuntimePairingUrlGeneratorProps = {
-  framed?: boolean
-  showHeader?: boolean
-  showGeneratorForm?: boolean
 }
 
 // Main retains pairing tokens; cache navigation state without persisting credential material.
@@ -24,6 +18,7 @@ export const runtimePairingLinkCache: {
   runtimePairingUrl: string | null
   webClientUrl: string | null
   runtimePairingDeviceId: string | null
+  grantStatus: 'unknown' | 'unused' | 'used' | 'removed'
   expiresAt: number | null
 } = {
   selectedAddress: '',
@@ -33,6 +28,7 @@ export const runtimePairingLinkCache: {
   runtimePairingUrl: null,
   webClientUrl: null,
   runtimePairingDeviceId: null,
+  grantStatus: 'unknown',
   expiresAt: null
 }
 
@@ -40,6 +36,7 @@ export function clearGeneratedRuntimePairingLink(): void {
   runtimePairingLinkCache.runtimePairingUrl = null
   runtimePairingLinkCache.webClientUrl = null
   runtimePairingLinkCache.runtimePairingDeviceId = null
+  runtimePairingLinkCache.grantStatus = 'unknown'
   runtimePairingLinkCache.generatedAddress = null
   runtimePairingLinkCache.expiresAt = null
 }
@@ -54,6 +51,7 @@ export function cacheGeneratedRuntimePairingLink(args: {
   runtimePairingLinkCache.runtimePairingUrl = args.pairingUrl
   runtimePairingLinkCache.webClientUrl = args.webClientUrl
   runtimePairingLinkCache.runtimePairingDeviceId = args.deviceId
+  runtimePairingLinkCache.grantStatus = 'unknown'
   runtimePairingLinkCache.generatedAddress = args.address
   runtimePairingLinkCache.expiresAt = args.expiresAt
 }

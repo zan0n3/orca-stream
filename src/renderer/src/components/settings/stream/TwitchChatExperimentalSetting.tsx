@@ -1,9 +1,9 @@
-import type { GlobalSettings } from '../../../../../shared/global-settings-types'
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { normalizeTwitchChannel } from '../../../../../shared/twitch-chat-channel'
 import { translate } from '@/i18n/i18n'
 import { Label } from '../../ui/label'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { SettingsSwitch } from '../form-controls/SettingsFormControls'
+import { Switch } from '../../ui/switch'
 import { DebouncedSettingsTextInput } from '../form-controls/DebouncedSettingsTextInput'
 import { getTwitchChatSearchEntry } from './twitch-chat-search-entry'
 import { TwitchChatSignInSetting } from './TwitchChatSignInSetting'
@@ -43,13 +43,13 @@ export function TwitchChatExperimentalSetting({
             )}
           </p>
         </div>
-        <SettingsSwitch
+        <Switch
           checked={enabled}
-          ariaLabel={translate(
+          aria-label={translate(
             'auto.components.settings.twitchChat.toggleLabel',
             'Toggle Twitch chat'
           )}
-          onChange={() => updateSettings({ experimentalTwitchChat: !enabled })}
+          onCheckedChange={() => updateSettings({ experimentalTwitchChat: !enabled })}
         />
       </div>
       {enabled ? (

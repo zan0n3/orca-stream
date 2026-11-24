@@ -1,4 +1,4 @@
-import { withReconnectJitter } from '../../shared/reconnect-jitter'
+import { withReconnectJitter } from '../../shared/network/reconnect-jitter'
 import type {
   TwitchChatConnectionStatus,
   TwitchChatMessage,
