@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { runProcess } from '../../src/shared/child-process/run-process.ts'
+import { runProcess } from '@orca/process-host'
 import {
   TwitchChatEngagement,
   TWITCH_CHAT_ASSISTANT_PREFIX
