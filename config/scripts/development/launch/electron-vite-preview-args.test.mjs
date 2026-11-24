@@ -20,6 +20,14 @@ describe('buildElectronViteArgs', () => {
     ).toEqual(['preview', '--skipBuild', '--', '--remote-debugging-port=9461', '--inspect=9229'])
   })
 
+  it('moves a typed debug port after -- in preview', () => {
+    expect(buildElectronViteArgs(['--preview', '--remote-debugging-port=9471'], [], {})).toEqual([
+      'preview',
+      '--',
+      '--remote-debugging-port=9471'
+    ])
+  })
+
   it('reuses an existing -- separator', () => {
     expect(
       buildElectronViteArgs(['--preview', '--', '--foo'], ['--remote-debugging-port=9461'], {})
