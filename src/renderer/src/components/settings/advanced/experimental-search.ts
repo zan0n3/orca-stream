@@ -8,6 +8,7 @@ import { getEphemeralVmsSearchEntry } from '../virtual-machines/recipes/ephemera
 import { getWslHostsExperimentalSearchEntry } from '../wsl/hosts/wsl-hosts-experimental-search'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { getTwitchChatSearchEntry } from '../stream/twitch-chat-search-entry'
+import { getBotBoardSearchEntry } from '../stream/bot-board-search-entry'
 import { getStreamOverlaySearchEntry } from '../stream/stream-overlay-search-entry'
 
 /** Only a desktop's own chats read the switch: a web client's chats run on a host the switch
@@ -220,6 +221,7 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
       appRail: getAppRailSearchEntry(),
       ephemeralVms: getEphemeralVmsSearchEntry(),
       twitchChat: getTwitchChatSearchEntry(),
+      botBoard: getBotBoardSearchEntry(),
       streamOverlay: getStreamOverlaySearchEntry()
     }) satisfies Record<string, SettingsSearchEntry>
 )

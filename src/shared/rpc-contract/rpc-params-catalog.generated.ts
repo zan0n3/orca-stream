@@ -139,6 +139,7 @@ import {
   AutomationUpdate
 } from './automations/automation-params'
 import { BotAvatarRead, BotAvatarUpload } from './bot-avatar-params'
+import { BotBoardAct, BotBoardRead } from './bot-board-params'
 import {
   ComposioApp,
   ComposioApps,
@@ -1244,6 +1245,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.agentChoices': null,
   'bots.avatar.read': BotAvatarRead,
   'bots.avatar.upload': BotAvatarUpload,
+  'bots.board.act': BotBoardAct,
+  'bots.board.read': BotBoardRead,
   'bots.chat.open': BotChat,
   'bots.chat.reset': BotChatReset,
   'bots.chatTree': BotChatTreeRead,

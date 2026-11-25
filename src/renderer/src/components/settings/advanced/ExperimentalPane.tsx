@@ -17,6 +17,7 @@ import { EphemeralVmsExperimentalSetting } from '../virtual-machines/recipes/Eph
 import { AppRailExperimentalSetting } from '../../app-rail/AppRailExperimentalSetting'
 import { WslHostsExperimentalSetting } from '../wsl/hosts/WslHostsExperimentalSetting'
 import { TwitchChatExperimentalSetting } from '../stream/TwitchChatExperimentalSetting'
+import { BotBoardProjectsSetting } from '../stream/BotBoardProjectsSetting'
 import { StreamOverlayExperimentalSetting } from '../stream/StreamOverlayExperimentalSetting'
 import { wslHostsAvailable } from '../../../runtime/hosts/wsl/use-wsl-hosts-enabled'
 import {
@@ -113,6 +114,10 @@ export function ExperimentalPane({
 
         {showTwitchChat ? (
           <TwitchChatExperimentalSetting settings={settings} updateSettings={updateSettings} />
+        ) : null}
+
+        {matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().botBoard]) ? (
+          <BotBoardProjectsSetting settings={settings} updateSettings={updateSettings} />
         ) : null}
 
         {showStreamOverlay ? (

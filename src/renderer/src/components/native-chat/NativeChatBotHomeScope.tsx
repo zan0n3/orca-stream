@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react'
 import { cn } from '@/lib/class-names'
 import { BotFirstScreen } from '../bots/BotFirstScreen'
+import { BotBoardMount } from '../bots/board/BotBoardMount'
 import { NativeChatWaitingAgentMailRows } from './queue/NativeChatWaitingAgentMailRows'
 import { NativeChatWaitingAgentMailRowsContext } from './queue/NativeChatWaitingAgentMailActions'
 import {
@@ -69,6 +70,7 @@ export function NativeChatBotHomeScope({
     <NativeChatBotKickoffContext.Provider value={kickoff}>
       {kickoff.bot ? (
         <div className="relative flex min-h-0 flex-1 flex-col">
+          <BotBoardMount bot={kickoff.bot} isVisible={isVisible} sendAsOwner={kickoff.send} />
           <div
             className={cn(
               'flex min-h-0 flex-1 flex-col',

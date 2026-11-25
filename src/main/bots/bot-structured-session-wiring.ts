@@ -16,6 +16,7 @@ import type { BotRecentChatsSection } from './bot-recent-chats'
 import { BOT_FIRST_RUN_RULES } from './bot-preamble'
 import { linkBotOwnSkills } from './bot-own-skills'
 import { botSessionInstructions } from './bot-session-instructions'
+import { botGetsBoard, type BotBoardWorld } from './board/bot-board-default'
 import { createBotSessionMentions } from './bot-session-mentions'
 import type { BotController } from './bot-controller'
 import type { BotWorkRecord } from './bot-work-record'
@@ -40,7 +41,10 @@ export type WiredBot = Bot
 
 export function botStructuredSessionWiring(deps: {
   /** The host's bots, and its projects, which bots link for skills. */
-  store: () => { getBots?: () => readonly Bot[]; getRepos: () => readonly Repo[] }
+  store: () => {
+    getBots?: () => readonly Bot[]
+    getRepos: () => readonly Repo[]
+  } & Partial<Pick<BotBoardWorld, 'getAllWorkspaceLineage' | 'getSettings'>>
   /** First-run setup's end, and each bot's MEMORY.md as Orca last recorded it. */
   bots: Pick<BotController, 'endFirstRun' | 'memory'>
   /** The bot's chats as a turn end reads them. */
@@ -161,7 +165,22 @@ export function botStructuredSessionWiring(deps: {
         bot ? [bot] : [],
         record,
         launchDirectory,
-        linkedSkills
+        linkedSkills,
+        undefined,
+        async () => {
+          const store = deps.store()
+          return bot !== null && store.getSettings !== undefined
+            ? botGetsBoard(
+                bot,
+                {
+                  getRepos: () => store.getRepos(),
+                  getAllWorkspaceLineage: () => store.getAllWorkspaceLineage?.() ?? {},
+                  getSettings: () => store.getSettings?.() ?? {}
+                },
+                launchDirectory
+              )
+            : false
+        }
       )
     },
     // The agent turned its roots down after launch: its next turn gets the list.

@@ -8,6 +8,7 @@ import { BOT_ITEMS_UI_READY } from '../../shared/bot-items-ui'
 import { workflowWaitRecipe } from '../../shared/automation-workflow-wait-recipe'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
+import { BOT_BOARD_ACTIONS_FILE, BOT_BOARD_FILE } from '../../shared/bots/bot-board'
 
 // A login shell can put another install's `orca` first on PATH; ORCA_CLI_COMMAND names this session's.
 // Windows shells don't expand this form.
@@ -44,6 +45,9 @@ const BOT_TOOLS = [
     : []),
   `- More on each: \`${BOT_ORCA_CLI} skills get orca-cli --reference bots\`.`
 ]
+
+// Only for a bot whose chat shows a board.
+const BOT_BOARD_TOOL = `- Your board, the page Orca shows beside your chat: write ${BOT_BOARD_FILE} in your home (HTML; no <html> or <head> needed) and keep it current as work moves, so your owner sees at a glance where things stand, what is next and what needs them. Orca reloads it when the file changes. It is styled for you: <h2>, <h3>, <div class="sub">, <div class="cols"> for columns, <div class="row"><b>id</b><span>text</span><i class="chip ok|wip|bad">state</i></div>, lists, and theme colors as var(--foreground), var(--muted-foreground), var(--border), var(--card). Pictures: data: URLs, or png/jpg/gif/webp files beside it named as <img src="frame.jpg">. It cannot reach the network or Orca. A button that does something: declare it in ${BOT_BOARD_ACTIONS_FILE} beside the board, {"actions":[{"name":"play","label":"Play","command":["./run","--flag"],"cwd":"/where/it/runs"},{"name":"status","message":"text sent to this chat as your owner"}]}, and write <button data-action="play">Play</button>; the page only names an action, your owner approves each command the first time, and a command still running is not started twice.`
 
 const botItemRules = [
   '- Items are where your owner checks where work stands and decides, so write them to be skimmed: lead with what changed or what you need; long reports go in a file or link. Item text renders Markdown.',
@@ -138,8 +142,10 @@ export function buildBotPreamble(input: {
   agent: BotAgent
   soul: string | null
   memory: string | null
+  /** Its chat shows a board, so it is told where to write it. */
+  board?: boolean
 }): string {
-  const { tools, rules } = botRulesSections(input.agent)
+  const { tools, rules } = botRulesSections(input.agent, input.board)
   return [
     `You are ${input.name}, a bot that runs in Orca. Your home is the current folder.`,
     tools,
@@ -152,16 +158,16 @@ export function buildBotPreamble(input: {
 
 /** The build-owned sections, as launch renders them for this agent; a running chat is sent both
  *  again when they change. */
-export function botRulesSections(agent: BotAgent): { tools: string; rules: string } {
+export function botRulesSections(agent: BotAgent, board = false): { tools: string; rules: string } {
   return {
-    tools: `## Tools\n\n${BOT_TOOLS.join('\n')}`,
+    tools: `## Tools\n\n${[...BOT_TOOLS, ...(board ? [BOT_BOARD_TOOL] : [])].join('\n')}`,
     rules: `## Rules\n\n${botRules(agent).join('\n')}`
   }
 }
 
 /** The Tools and Rules a running chat holds, as one block: what the update sends and its key hashes. */
-export function botRulesBlock(agent: BotAgent): string {
-  const { tools, rules } = botRulesSections(agent)
+export function botRulesBlock(agent: BotAgent, board = false): string {
+  const { tools, rules } = botRulesSections(agent, board)
   return `${tools}\n\n${rules}`
 }
 
@@ -183,11 +189,12 @@ export async function readBotPreamble(
   fs: Pick<BotHomeFilesystem, 'readText'>,
   bot: Pick<Bot, 'name' | 'agent'>,
   folder: string,
-  onRead?: (files: BotHomeFiles) => void
+  onRead?: (files: BotHomeFiles) => void,
+  board = false
 ): Promise<string> {
   const files = await readBotHomeFiles(fs, folder)
   onRead?.(files)
-  return buildBotPreamble({ name: bot.name, agent: bot.agent, ...files })
+  return buildBotPreamble({ name: bot.name, agent: bot.agent, ...files, board })
 }
 
 /** The preamble for a session in a bot's home workspace, read from the folder it runs in; null elsewhere. */
@@ -203,8 +210,10 @@ export async function botSessionPreamble<
     provider?: string
   },
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
-  /** `agent` is the one the preamble was rendered for. */
-  onRead?: (bot: B, files: BotHomeFiles, agent: BotAgent) => void
+  /** `agent` and `board` are what the preamble was rendered for. */
+  onRead?: (bot: B, files: BotHomeFiles, agent: BotAgent, board: boolean) => void,
+  /** Whether the bot's chat shows a board. */
+  getsBoard?: (bot: B) => Promise<boolean>
 ): Promise<string | null> {
   const bot = bots.find(
     (entry) => folderWorkspaceKey(entry.folderWorkspaceId) === session.workspaceId
@@ -214,7 +223,13 @@ export async function botSessionPreamble<
   }
   // An automation on its own agent, or a chat started on another, runs on its record's agent.
   const agent = session.provider && isBotAgent(session.provider) ? session.provider : bot.agent
-  return readBotPreamble(fs, { name: bot.name, agent }, session.launchDirectory, (files) =>
-    onRead?.(bot, files, agent)
+  // A board that can't be decided never stops a chat from starting.
+  const board = (await getsBoard?.(bot).catch(() => false)) ?? false
+  return readBotPreamble(
+    fs,
+    { name: bot.name, agent },
+    session.launchDirectory,
+    (files) => onRead?.(bot, files, agent, board),
+    board
   )
 }

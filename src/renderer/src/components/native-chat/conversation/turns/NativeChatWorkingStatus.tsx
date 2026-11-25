@@ -82,12 +82,12 @@ export function NativeChatWorkingStatus({
     NATIVE_CHAT_TURN_STATUS_COPY.toggleDetails
   )
   const identity = bot ? (
-    <span role="img" aria-label={bot.name} className="mr-1 shrink-0">
+    <span role="img" aria-label={bot.name} className={cn('mr-1 shrink-0', bot.large && 'my-1')}>
       <BotAvatarTile
         src={bot.src}
         outfit={bot.outfit}
         fallback={bot.fallback}
-        className="size-6 text-xs"
+        className={bot.large ? 'size-[56px] rounded-lg text-xl' : 'size-6 text-xs'}
       />
     </span>
   ) : null

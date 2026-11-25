@@ -58,7 +58,9 @@ export async function botSessionInstructions(
   launchDirectory: string,
   /** How to use its linked projects' skills; a resumed agent gets it on its next turn. */
   linkedSkills: string | null = null,
-  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem
+  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
+  /** Whether a bot's chat shows a board, which its Tools then say how to write. */
+  getsBoard?: (botId: string) => Promise<boolean>
 ): Promise<string | null> {
   let neverLinked = false
   const preamble = await botSessionPreamble(
@@ -70,17 +72,18 @@ export async function botSessionInstructions(
       provider: record.provider
     },
     fs,
-    (bot, files, agent) => {
+    (bot, files, agent, board) => {
       // Unlinking leaves an empty list, so a bot without one never had linked skills to replace.
       neverLinked = bot.skillProjects === undefined
       context.launched(record.sessionId, bot.id, launchDirectory, files, startsFresh(record), {
-        block: botRulesBlock(agent),
+        block: botRulesBlock(agent, board),
         name: bot.name,
         delivered: rulesDelivered(record),
         recorded: record.instructionsKey ?? null,
         rebuilt: READS_INSTRUCTIONS_EACH_START.has(record.provider)
       })
-    }
+    },
+    getsBoard && ((bot) => getsBoard(bot.id))
   )
   if (preamble === null) {
     return null

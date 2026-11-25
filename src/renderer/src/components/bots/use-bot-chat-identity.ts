@@ -16,6 +16,8 @@ import { selectFolderWorkspaceOnHost } from '../../store/folder-workspaces/folde
 
 export type BotChatIdentity = {
   showName?: boolean
+  /** The bot's own chat draws its picture large on each turn. */
+  large?: boolean
   name: string
   src: string | null
   /** The outfit's art, drawn over `src`. */
@@ -66,7 +68,8 @@ export function useBotChatOwner(
   const name = turnBot?.name ?? null
   const fallback = turnBot ? botFallback(turnBot) : null
   const identity = useMemo<BotChatIdentity | null>(
-    () => (name !== null && fallback !== null ? { name, src, outfit, fallback } : null),
+    () =>
+      name !== null && fallback !== null ? { name, src, outfit, fallback, large: true } : null,
     [name, src, outfit, fallback]
   )
   return { ownerWorktreeId, turnBot: identity, bot: turnBot }

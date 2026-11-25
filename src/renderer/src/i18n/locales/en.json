@@ -15054,6 +15054,19 @@
           "cancel": "Cancel",
           "confirm": "Remove",
           "unknownHost": "Unknown host"
+        },
+        "botBoard": {
+          "title": "Bot boards",
+          "placeholder": "Project names, separated by commas",
+          "copy": "A bot with a workspace of one of these projects shows a board beside its chat, even before it writes one. Any bot that writes board.html in its home gets one too.",
+          "search": {
+            "title": "Bot boards",
+            "description": "Projects whose bots show a progress board beside their chat.",
+            "keywordBot": "bot",
+            "keywordBoard": "board",
+            "keywordProgress": "progress",
+            "keywordProject": "project"
+          }
         }
       },
       "right": {
@@ -30985,6 +30998,20 @@
         "expired": "The sign-in expired. Try again.",
         "couldNotSignIn": "Couldn’t sign in. Try again."
       }
+    },
+    "board": {
+      "starting": "Starting…",
+      "approve": {
+        "title": "Let {{name}}’s board run this?",
+        "description": "The button runs this command on {{name}}’s computer. You are asked again only if the command changes.",
+        "action": "Allow and run"
+      },
+      "messageRefused": "The chat can’t take a message right now.",
+      "running": "Already running.",
+      "unknownAction": "{{name}} has not declared the action “{{action}}”.",
+      "actFailed": "The board could not reach its bot.",
+      "label": "{{name}}’s board",
+      "empty": "No board yet"
     }
   },
   "plugins": {

@@ -14,4 +14,6 @@ export type StreamGlobalSettings = {
   twitchChatClientId?: string
   /** Manual YouTube broadcast id for stream chat; empty means find it on the channel's /live page. */
   youtubeChatVideoId?: string
+  /** Projects (by name) whose bots show a board beside their chat without having written one. */
+  botBoardProjects?: string[]
 }
