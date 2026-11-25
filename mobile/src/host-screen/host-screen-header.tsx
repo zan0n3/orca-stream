@@ -3,6 +3,7 @@ import { Pressable, Text, type HostInstance } from 'react-native'
 import {
   CalendarClock,
   ChevronLeft,
+  Hash,
   Link,
   List,
   MoreHorizontal,
@@ -31,6 +32,7 @@ import {
 import type { HostScreenController } from './use-host-screen-controller'
 import { HostSharedLinksSheet } from './host-shared-links-sheet'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
+import { BOTS_GROUPS_RUNTIME_CAPABILITY } from '../../../src/shared/bot-runtime-capabilities'
 
 function isErrorVerdict(v: ConnectionVerdict): boolean {
   return isConnectionOutage(v) || v.kind === 'auth-failed'
@@ -105,6 +107,9 @@ export function HostScreenHeader({
   const listsBots = controller.bots.some(
     (entry) => entry.kind === 'listed' && entry.hostId === LOCAL_EXECUTION_HOST_ID
   )
+  // Echol's channels are the computer's bot groups.
+  const offersEchol =
+    listsBots && controller.hostCapabilities?.includes(BOTS_GROUPS_RUNTIME_CAPABILITY) === true
   const showRefreshLine = useRefreshHint(controller.catalog.revalidating)
   const disconnected = connState !== 'connected'
   const hostPath = `/h/${encodeURIComponent(hostId)}`
@@ -126,6 +131,18 @@ export function HostScreenHeader({
       closeBeforePress: true,
       onPress: () => actions.navigateFromHostList(`${hostPath}/automations`)
     },
+    ...(offersEchol
+      ? [
+          {
+            id: 'echol',
+            label: t('hostScreen.hostScreenHeader.echol', 'Echol'),
+            icon: Hash,
+            disabled: disconnected,
+            closeBeforePress: true,
+            onPress: () => actions.navigateFromHostList(`${hostPath}/echol`)
+          }
+        ]
+      : []),
     {
       id: 'accounts',
       label: t('hostScreen.hostScreenHeader.accounts', 'Accounts'),

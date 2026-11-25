@@ -878,7 +878,8 @@
       "tasks": "Tasks",
       "moreActions": "More actions",
       "automations": "Automations",
-      "sharedLinks": "Shared links"
+      "sharedLinks": "Shared links",
+      "echol": "Echol"
     },
     "deleteConfirm": {
       "changes_one": "{{count}} uncommitted change",
@@ -1048,7 +1049,8 @@
       "changes": "Changes",
       "pullRequest": "Pull Request",
       "workspace": "Workspace",
-      "automations": "Automations"
+      "automations": "Automations",
+      "echol": "Echol"
     }
   },
   "notifications": {
@@ -5762,7 +5764,8 @@
       "summary": "{{title}}, {{total}} bots, {{attention}} need you, {{unread}} unread, {{working}} working",
       "newBot": "New bot",
       "reorderTitle": "Reorder bots",
-      "reorder": "Reorder…"
+      "reorder": "Reorder…",
+      "echol": "Echol channels"
     },
     "groups": {
       "manageMembers": "Manage members",
@@ -8556,5 +8559,19 @@
       "home": "A managed agent's Home Chat can't be deleted",
       "workerOwed": "An orchestration still waits on this chat"
     }
+  },
+  "echol": {
+    "channelName": "# {{name}}",
+    "updateNeeded": "Update Orca on {{host}} to use Echol",
+    "loadFailed": "Couldn’t load channels",
+    "retry": "Retry",
+    "loading": "Loading channels…",
+    "emptyTitle": "No channels yet",
+    "emptyMessage": "A channel brings your bots into one conversation. Ask once, every member answers.",
+    "newChannel": "New channel",
+    "starred": "Starred",
+    "channels": "Channels",
+    "back": "Back",
+    "title": "Echol"
   }
 }

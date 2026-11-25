@@ -27,6 +27,7 @@ import { botGroupMenuActions } from './bot-group-menu-actions'
 import { botGroupRoomOrder } from '../../../src/shared/bots/bot-group-room-order'
 import { groupNewThread, groupSend, groupStop } from './bot-group-operations'
 import { MobileBotGroupRoomBar } from './MobileBotGroupRoomBar'
+import { echolRoomTitle } from '../echol/echol-channel-route'
 import { MobileBotFaceStack } from './MobileBotFaceStack'
 import { useMobileBotGroupTranscript } from './use-mobile-bot-group-transcript'
 import { randomV4Uuid } from '../platform/random-v4-uuid'
@@ -60,7 +61,8 @@ export function MobileBotGroupRoom({
   visible = true,
   connected = true,
   outage = null,
-  hostName
+  hostName,
+  channel = false
 }: {
   client: RpcClient
   groupId: string
@@ -72,6 +74,8 @@ export function MobileBotGroupRoom({
   outage?: MobileNativeChatHostOutage | null
   /** The computer the group runs on, for "Studio Mac is offline." */
   hostName: string
+  /** Opened from Echol: `# name`, and the threads bar shows even before the first thread. */
+  channel?: boolean
 }) {
   useMobileColorScheme()
   const t = useMobileTranslation()
@@ -198,7 +202,7 @@ export function MobileBotGroupRoom({
             onPress={dictation.back}
           />
         }
-        title={anyRoomGroup?.name ?? t('bots.groups.group', 'Group')}
+        title={echolRoomTitle(anyRoomGroup?.name, channel, t)}
         titleLeading={
           faces.length > 0 ? <MobileBotFaceStack faces={faces} slot={NAV_FACES} /> : undefined
         }
@@ -227,7 +231,7 @@ export function MobileBotGroupRoom({
           </>
         }
       />
-      {anyRoomGroup?.threads?.length || threadId ? (
+      {anyRoomGroup?.threads?.length || threadId || (channel && anyRoomGroup) ? (
         <MobileBotGroupRoomBar
           group={anyRoomGroup ?? { name: '', threads: [] }}
           threadId={threadId}
