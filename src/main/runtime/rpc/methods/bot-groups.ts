@@ -6,28 +6,14 @@ import {
   BotGroupStop,
   BotGroupDelete,
   BotGroupNewThread,
-  BotGroupReorder,
-  isBotGroupMemberSession
+  BotGroupReorder
 } from '../../../../shared/bots/bot-group'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
-import { botOfCaller, type BotCallerRuntime } from '../../../bots/bot-of-caller'
-import { getActiveRpcAgentSessionId } from '../callers/active-call'
 import { defineMethod, type RpcContext } from '../core'
 
-/** Rooms are run by their human owner: on the desktop, a paired device, or the owner's own `orca`
- *  CLI (Echol). A bot's chat, including a room member's, is refused, never a plugin's call. */
-export function assertBotGroupOwner(
-  context: Pick<RpcContext, 'caller' | 'plugin'> & { runtime: BotCallerRuntime },
-  agentSessionId: string | undefined = getActiveRpcAgentSessionId()
-): void {
+/** Rooms are run by their human owner, on the desktop or a paired device. */
+export function assertBotGroupOwner(context: Pick<RpcContext, 'caller'>): void {
   if (context.caller?.kind === 'desktop' || context.caller?.kind === 'paired-device') {
-    return
-  }
-  const botChat =
-    agentSessionId !== undefined &&
-    (isBotGroupMemberSession(agentSessionId) ||
-      botOfCaller(context.runtime, agentSessionId, undefined) !== null)
-  if (context.caller?.kind === 'local-cli' && !context.plugin && !botChat) {
     return
   }
   throw new Error(

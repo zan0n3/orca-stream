@@ -1,39 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import type { Bot } from '../../../../shared/bot-types'
 import { assertBotGroupOwner } from './bot-groups'
 
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the caller check reads a listed bot's id only.
-const ada = { id: 'ada', name: 'Ada' } as Bot
-const runtime = {
-  bots: { enabled: () => true, list: () => [ada] },
-  lookAround: { botOfLook: (sessionId: string) => (sessionId === 'look-1' ? ada.id : null) }
-}
-
-function allowed(
-  caller: Parameters<typeof assertBotGroupOwner>[0]['caller'],
-  sessionId?: string,
-  plugin?: { key: string; name: string }
-): boolean {
+function allowed(caller: Parameters<typeof assertBotGroupOwner>[0]['caller']): boolean {
   try {
-    assertBotGroupOwner({ caller, runtime, ...(plugin ? { plugin } : {}) }, sessionId)
+    assertBotGroupOwner({ caller })
     return true
   } catch {
     return false
   }
 }
 
+// Why: a room speaks with the owner's authority to bots that hold the owner's connectors.
 describe('who may use a bot group room', () => {
-  it('lets the owner in: their windows, devices, and their own orca CLI', () => {
+  it('lets in only the owner’s own windows and paired devices', () => {
     expect(allowed({ kind: 'desktop' })).toBe(true)
     expect(allowed({ kind: 'paired-device', deviceId: 'phone' })).toBe(true)
-    expect(allowed({ kind: 'local-cli' })).toBe(true)
-    expect(allowed({ kind: 'local-cli' }, 'a-coding-agent-chat')).toBe(true)
-  })
-
-  it('refuses a bot: a room member’s chat, a bot’s own run, a plugin, an unknown caller', () => {
-    expect(allowed({ kind: 'local-cli' }, 'bot-group-member-123')).toBe(false)
-    expect(allowed({ kind: 'local-cli' }, 'look-1')).toBe(false)
-    expect(allowed({ kind: 'local-cli' }, undefined, { key: 'p', name: 'P' })).toBe(false)
+    expect(allowed({ kind: 'local-cli' })).toBe(false)
     expect(allowed(undefined)).toBe(false)
   })
 })
