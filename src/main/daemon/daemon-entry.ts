@@ -38,7 +38,7 @@ async function main(): Promise<void> {
   process.stderr.on('error', () => {})
   setDaemonProcessName()
   // Why first: before any PTY spawns, so no terminal child inherits main's CDP listen socket.
-  closeInheritedTcpListeners()
+  await closeInheritedTcpListeners()
 
   const {
     socketPath,

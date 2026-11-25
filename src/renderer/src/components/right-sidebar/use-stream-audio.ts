@@ -13,10 +13,14 @@ const DISCONNECTED: StreamAudioState = {
   channels: [],
   error: null
 }
-const NEEDS_RESTART: StreamAudioState = {
-  connected: false,
-  channels: [],
-  error: 'Restart Orca to finish installing the Audio tab.'
+
+async function runAudioCheck(id: StreamAudioCheckId): Promise<StreamAudioCheckResult | null> {
+  try {
+    return await window.api.streamAudio.runCheck(id)
+  } catch (error) {
+    toast.error(sunoErrorMessage(error))
+    return null
+  }
 }
 
 /** OBS mixer state while the Audio tab is open, plus the sound checks. Live levels go to the level store. */
@@ -28,18 +32,14 @@ export function useStreamAudio(): {
   setMuted: (inputName: string, muted: boolean) => void
   runCheck: (id: StreamAudioCheckId) => Promise<void>
 } {
-  // Why optional: a hot-reloaded renderer can run ahead of the preload that adds this API.
-  const api: typeof window.api.streamAudio | undefined = window.api.streamAudio
-  const [state, setState] = useState<StreamAudioState>(api ? DISCONNECTED : NEEDS_RESTART)
+  const api = window.api.streamAudio
+  const [state, setState] = useState<StreamAudioState>(DISCONNECTED)
   const [running, setRunning] = useState<StreamAudioCheckId | null>(null)
   const [results, setResults] = useState<
     Partial<Record<StreamAudioCheckId, StreamAudioCheckResult>>
   >({})
 
   useEffect(() => {
-    if (!api) {
-      return
-    }
     let cancelled = false
     const offState = api.onChanged(setState)
     const offLevels = api.onLevels(setStreamAudioLevels)
@@ -71,14 +71,11 @@ export function useStreamAudio(): {
 
   const runCheck = useCallback(async (id: StreamAudioCheckId): Promise<void> => {
     setRunning(id)
-    try {
-      const result = await window.api.streamAudio.runCheck(id)
+    const result = await runAudioCheck(id)
+    if (result) {
       setResults((previous) => ({ ...previous, [id]: result }))
-    } catch (error) {
-      toast.error(sunoErrorMessage(error))
-    } finally {
-      setRunning(null)
     }
+    setRunning(null)
   }, [])
 
   return { state, running, results, setVolume, setMuted, runCheck }

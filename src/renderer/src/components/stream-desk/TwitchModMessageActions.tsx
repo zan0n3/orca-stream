@@ -2,7 +2,7 @@ import React from 'react'
 import { Clock, MoreHorizontal, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { TwitchChatMessage } from '../../../../shared/twitch-chat-types'
 import { useTwitchMod } from './twitch-mod-context'
 
@@ -43,6 +43,7 @@ export function TwitchModMessageActions({
 }: {
   message: TwitchChatMessage
 }): React.JSX.Element | null {
+  const t = useTranslate()
   const mod = useTwitchMod()
   if (!mod || message.login === mod.selfLogin) {
     return null
@@ -50,21 +51,21 @@ export function TwitchModMessageActions({
   return (
     <span className="absolute top-0 right-0 hidden rounded-md bg-background group-focus-within:flex group-hover:flex">
       <ActionButton
-        label={translate('auto.components.streamDesk.mod.deleteMessage', 'Delete message')}
+        label={t('auto.components.streamDesk.mod.deleteMessage', 'Delete message')}
         disabled={mod.busy}
         onClick={() => void mod.run({ type: 'delete-message', messageId: message.id })}
       >
         <Trash2 />
       </ActionButton>
       <ActionButton
-        label={translate('auto.components.streamDesk.mod.timeout10', 'Time out for 10 minutes')}
+        label={t('auto.components.streamDesk.mod.timeout10', 'Time out for 10 minutes')}
         disabled={mod.busy}
         onClick={() => void mod.run({ type: 'timeout', login: message.login, seconds: 600 })}
       >
         <Clock />
       </ActionButton>
       <ActionButton
-        label={translate('auto.components.streamDesk.mod.more', 'More mod actions')}
+        label={t('auto.components.streamDesk.mod.more', 'More mod actions')}
         onClick={() => mod.openUser(message.login, message)}
       >
         <MoreHorizontal />

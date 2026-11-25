@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { EyeOff, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { StreamPrivacyState } from '../../../../shared/stream-privacy'
 
 function useStreamPrivacy(): StreamPrivacyState | null {
@@ -33,6 +33,7 @@ function useStreamPrivacy(): StreamPrivacyState | null {
 }
 
 export function StreamPrivacyButton(): React.JSX.Element {
+  const t = useTranslate()
   const state = useStreamPrivacy()
   const enabled = state?.enabled === true
   const toggle = useCallback(() => {
@@ -55,13 +56,13 @@ export function StreamPrivacyButton(): React.JSX.Element {
             <EyeOff className="size-3" />
           )}
           {enabled
-            ? translate('auto.components.right.sidebar.streamPrivacy.on', 'Unblur')
-            : translate('auto.components.right.sidebar.streamPrivacy.off', 'Blur')}
+            ? t('auto.components.right.sidebar.streamPrivacy.on', 'Unblur')
+            : t('auto.components.right.sidebar.streamPrivacy.off', 'Blur')}
         </Button>
       </TooltipTrigger>
       <TooltipContent side="top" sideOffset={4}>
         {state?.error ??
-          translate(
+          t(
             'auto.components.right.sidebar.streamPrivacy.hint',
             'Blurs your screen capture in OBS so viewers can’t read it. Your own screen stays sharp.'
           )}

@@ -3,7 +3,8 @@ import { Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
+import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { cn } from '@/lib/class-names'
 import {
   FADER_MAX_DB,
@@ -63,14 +64,16 @@ const ChannelStrip = memo(function ChannelStrip({
   onVolume: (inputName: string, volumeDb: number) => void
   onMuted: (inputName: string, muted: boolean) => void
 }): React.JSX.Element {
+  useUiLanguageRevision()
+  const t = useTranslate()
   const [dragging, setDragging] = useState<number | null>(null)
   const fader = Math.max(FADER_MIN_DB, Math.min(FADER_MAX_DB, channel.volumeDb))
   const shown = dragging ?? fader
   const muteLabel = channel.muted
-    ? translate('auto.components.right.sidebar.StreamAudio.unmute', 'Unmute {{name}}', {
+    ? t('auto.components.right.sidebar.StreamAudio.unmute', 'Unmute {{name}}', {
         name: channel.name
       })
-    : translate('auto.components.right.sidebar.StreamAudio.mute', 'Mute {{name}}', {
+    : t('auto.components.right.sidebar.StreamAudio.mute', 'Mute {{name}}', {
         name: channel.name
       })
   return (
@@ -102,13 +105,9 @@ const ChannelStrip = memo(function ChannelStrip({
         max={FADER_MAX_DB}
         step={0.5}
         value={[shown]}
-        aria-label={translate(
-          'auto.components.right.sidebar.StreamAudio.fader',
-          '{{name}} volume',
-          {
-            name: channel.name
-          }
-        )}
+        aria-label={t('auto.components.right.sidebar.StreamAudio.fader', '{{name}} volume', {
+          name: channel.name
+        })}
         onValueChange={([value]) => setDragging(value)}
         onValueCommit={([value]) => {
           onVolume(channel.name, value)

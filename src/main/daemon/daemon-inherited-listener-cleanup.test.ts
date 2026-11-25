@@ -14,21 +14,23 @@ function row(state: string, inode: string): string {
 function fakeFs(tcp: string[], fds: Record<number, string>) {
   const closed: number[] = []
   const fs: ListenerCleanupFs = {
-    readTable: (path) => {
+    readTable: async (path) => {
       if (path === '/proc/net/tcp') {
         return [HEADER, ...tcp].join('\n')
       }
       throw new Error('no tcp6')
     },
-    listFds: () => Object.keys(fds),
-    readFdLink: (fd) => fds[fd] ?? '',
-    close: (fd) => closed.push(fd)
+    listFds: async () => Object.keys(fds),
+    readFdLink: async (fd) => fds[fd] ?? '',
+    close: async (fd) => {
+      closed.push(fd)
+    }
   }
   return { fs, closed }
 }
 
 describe('closeInheritedTcpListeners', () => {
-  it('closes inherited listen sockets and leaves everything else open', () => {
+  it('closes inherited listen sockets and leaves everything else open', async () => {
     const { fs, closed } = fakeFs([row('0A', '111'), row('01', '222')], {
       0: '/dev/null',
       1: 'socket:[111]',
@@ -37,13 +39,13 @@ describe('closeInheritedTcpListeners', () => {
       73: 'socket:[111]',
       80: 'socket:[222]'
     })
-    expect(closeInheritedTcpListeners('linux', fs)).toEqual([73])
+    expect(await closeInheritedTcpListeners('linux', fs)).toEqual([73])
     expect(closed).toEqual([73])
   })
 
-  it('is a no-op off Linux', () => {
+  it('is a no-op off Linux', async () => {
     const { fs, closed } = fakeFs([row('0A', '111')], { 73: 'socket:[111]' })
-    expect(closeInheritedTcpListeners('darwin', fs)).toEqual([])
+    expect(await closeInheritedTcpListeners('darwin', fs)).toEqual([])
     expect(closed).toEqual([])
   })
 })

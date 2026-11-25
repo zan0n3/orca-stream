@@ -5,6 +5,7 @@ import {
   type StreamPreviewFrame,
   type StreamPreviewState
 } from '../../../../shared/stream-preview'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 
 /** Twitch stats and agent rows; null until the first answer. */
 export function useStreamDeskDashboard(): StreamDeskDashboard | null {
@@ -43,8 +44,7 @@ export function useStreamDeskDashboard(): StreamDeskDashboard | null {
 export function useNow(intervalMs = 1000): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), intervalMs)
-    return () => clearInterval(timer)
+    return installWindowVisibilityInterval({ run: () => setNow(Date.now()), intervalMs })
   }, [intervalMs])
   return now
 }

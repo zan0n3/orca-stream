@@ -1,19 +1,20 @@
 import React from 'react'
 import { Loader2 } from 'lucide-react'
 import { Separator } from '@/components/ui/separator'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { StreamAudioChecks } from './StreamAudioChecks'
 import { StreamAudioMixboard } from './StreamAudioMixboard'
 import { useStreamAudio } from './use-stream-audio'
 
 /** Audio tab of the Orca Stream panel: OBS mixboard plus sound checks to run before going live. */
 export default function StreamAudioPanel(): React.JSX.Element {
+  const t = useTranslate()
   const { state, running, results, setVolume, setMuted, runCheck } = useStreamAudio()
   return (
     <div className="scrollbar-sleek h-full space-y-4 overflow-y-auto px-3 py-3">
       <section className="space-y-2">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {translate('auto.components.right.sidebar.StreamAudio.mixer', 'OBS mixer')}
+          {t('auto.components.right.sidebar.StreamAudio.mixer', 'OBS mixer')}
         </span>
         {state.connected ? (
           state.channels.length > 0 ? (
@@ -24,7 +25,7 @@ export default function StreamAudioPanel(): React.JSX.Element {
             />
           ) : (
             <p className="text-xs text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.right.sidebar.StreamAudio.noInputs',
                 'OBS has no audio inputs yet.'
               )}
@@ -34,7 +35,7 @@ export default function StreamAudioPanel(): React.JSX.Element {
           <div className="space-y-1 text-xs text-muted-foreground">
             <p className="flex items-center gap-1.5">
               <Loader2 className="size-3 animate-spin" />
-              {translate(
+              {t(
                 'auto.components.right.sidebar.StreamAudio.waiting',
                 'Waiting for OBS. Open OBS (or press Go live); this tab connects by itself.'
               )}
@@ -46,7 +47,7 @@ export default function StreamAudioPanel(): React.JSX.Element {
       <Separator />
       <section className="space-y-2">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {translate('auto.components.right.sidebar.StreamAudio.checks', 'Sound checks')}
+          {t('auto.components.right.sidebar.StreamAudio.checks', 'Sound checks')}
         </span>
         <StreamAudioChecks
           running={running}

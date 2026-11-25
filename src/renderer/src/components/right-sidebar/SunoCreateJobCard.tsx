@@ -3,6 +3,7 @@ import { Check, Download, Loader2, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { SunoCreateJob } from '../../../../shared/suno-music'
 
 function phaseLabel(job: SunoCreateJob): string {
@@ -40,6 +41,7 @@ export function SunoCreateJobCard({
   onTogglePlay: (clipId: string) => void
   onDownload: (clipId: string) => void
 }): React.JSX.Element | null {
+  const t = useTranslate()
   if (job.phase === 'idle') {
     return null
   }
@@ -66,16 +68,13 @@ export function SunoCreateJobCard({
               className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-accent"
             >
               <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-                {translate('auto.components.right.sidebar.SunoPanel.take', 'Take {{number}}', {
+                {t('auto.components.right.sidebar.SunoPanel.take', 'Take {{number}}', {
                   number: index + 1
                 })}
                 <span className="ml-2 text-[11px] text-muted-foreground">
                   {clip.ready
                     ? clip.duration
-                    : translate(
-                        'auto.components.right.sidebar.SunoPanel.generating',
-                        'generating…'
-                      )}
+                    : t('auto.components.right.sidebar.SunoPanel.generating', 'generating…')}
                 </span>
               </span>
               <Tooltip>
@@ -84,7 +83,7 @@ export function SunoCreateJobCard({
                     variant="ghost"
                     size="icon-xs"
                     disabled={!clip.ready}
-                    aria-label={translate(
+                    aria-label={t(
                       'auto.components.right.sidebar.SunoPanel.playInSuno',
                       'Play or pause in the Suno tab (only you hear it)'
                     )}
@@ -94,7 +93,7 @@ export function SunoCreateJobCard({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="top" sideOffset={4}>
-                  {translate(
+                  {t(
                     'auto.components.right.sidebar.SunoPanel.playInSuno',
                     'Play or pause in the Suno tab (only you hear it)'
                   )}
@@ -103,7 +102,7 @@ export function SunoCreateJobCard({
               {clip.downloaded ? (
                 <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                   <Check className="size-3" />
-                  {translate('auto.components.right.sidebar.SunoPanel.saved', 'Saved')}
+                  {t('auto.components.right.sidebar.SunoPanel.saved', 'Saved')}
                 </span>
               ) : (
                 <Button
@@ -113,7 +112,7 @@ export function SunoCreateJobCard({
                   onClick={() => onDownload(clip.id)}
                 >
                   <Download />
-                  {translate('auto.components.right.sidebar.SunoPanel.downloadMp3', 'Download MP3')}
+                  {t('auto.components.right.sidebar.SunoPanel.downloadMp3', 'Download MP3')}
                 </Button>
               )}
             </li>
@@ -122,7 +121,7 @@ export function SunoCreateJobCard({
       ) : null}
       {job.phase === 'ready' ? (
         <p className="text-[11px] text-muted-foreground">
-          {translate(
+          {t(
             'auto.components.right.sidebar.SunoPanel.downloadQuota',
             'Each download uses one of your monthly Suno downloads.'
           )}

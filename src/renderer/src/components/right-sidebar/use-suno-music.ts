@@ -15,6 +15,21 @@ function errorMessage(error: unknown): string {
   return message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 }
 
+async function importSunoLink(link: string): Promise<boolean> {
+  try {
+    const track = await window.api.sunoMusic.importLink(link)
+    toast.success(
+      translate('auto.components.right.sidebar.SunoPanel.imported', 'Added “{{title}}”', {
+        title: track.title
+      })
+    )
+    return true
+  } catch (error) {
+    toast.error(errorMessage(error))
+    return false
+  }
+}
+
 export function useSunoTracks(): {
   tracks: SunoTrack[]
   loading: boolean
@@ -45,21 +60,12 @@ export function useSunoTracks(): {
   const importLink = useCallback(
     async (link: string): Promise<boolean> => {
       setImporting(true)
-      try {
-        const track = await window.api.sunoMusic.importLink(link)
-        toast.success(
-          translate('auto.components.right.sidebar.SunoPanel.imported', 'Added “{{title}}”', {
-            title: track.title
-          })
-        )
+      const imported = await importSunoLink(link)
+      if (imported) {
         refresh()
-        return true
-      } catch (error) {
-        toast.error(errorMessage(error))
-        return false
-      } finally {
-        setImporting(false)
       }
+      setImporting(false)
+      return imported
     },
     [refresh]
   )

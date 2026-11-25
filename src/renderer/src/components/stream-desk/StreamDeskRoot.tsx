@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { MessageSquare, MonitorPlay, Music, Volume2, Youtube } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { normalizeTwitchChannel } from '../../../../shared/twitch-chat-channel'
 import StreamAudioPanel from '../right-sidebar/StreamAudioPanel'
 import SunoPanel from '../right-sidebar/SunoPanel'
@@ -28,6 +28,7 @@ function readStoredTab(): StreamDeskTab {
 
 /** The stream desk window: Twitch + YouTube chat, Suno, the OBS mixer and a preview of what viewers see. */
 export function StreamDeskRoot(): React.JSX.Element {
+  const t = useTranslate()
   const [tab, setTab] = useState<StreamDeskTab>(readStoredTab)
   const dashboard = useStreamDeskDashboard()
   const now = useNow()
@@ -52,23 +53,23 @@ export function StreamDeskRoot(): React.JSX.Element {
           <TabsList variant="line" className="h-9">
             <TabsTrigger value="chat">
               <MessageSquare />
-              {translate('auto.components.streamDesk.tabChat', 'Chat')}
+              {t('auto.components.streamDesk.tabChat', 'Chat')}
             </TabsTrigger>
             <TabsTrigger value="youtube">
               <Youtube />
-              {translate('auto.components.streamDesk.tabYouTube', 'YouTube')}
+              {t('auto.components.streamDesk.tabYouTube', 'YouTube')}
             </TabsTrigger>
             <TabsTrigger value="suno">
               <Music />
-              {translate('auto.components.streamDesk.tabSuno', 'Suno')}
+              {t('auto.components.streamDesk.tabSuno', 'Suno')}
             </TabsTrigger>
             <TabsTrigger value="audio">
               <Volume2 />
-              {translate('auto.components.streamDesk.tabAudio', 'Audio')}
+              {t('auto.components.streamDesk.tabAudio', 'Audio')}
             </TabsTrigger>
             <TabsTrigger value="stream">
               <MonitorPlay />
-              {translate('auto.components.streamDesk.tabStream', 'Stream')}
+              {t('auto.components.streamDesk.tabStream', 'Stream')}
             </TabsTrigger>
           </TabsList>
         </Tabs>

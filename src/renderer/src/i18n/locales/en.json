@@ -2484,7 +2484,8 @@
           "opencode2_label": "OpenCode 2",
           "codebuddy_label": "CodeBuddy",
           "qoder_cn_label": "Qoder CLI China",
-          "jcode_label": "Jcode"
+          "jcode_label": "Jcode",
+          "claude_kimi_label": "Claude (Kimi)"
         },
         "skill": {
           "cli": {
@@ -21006,7 +21007,51 @@
         "reconnecting": "Reconnecting…",
         "previewPaused": "Preview paused",
         "scenesLive": "Scenes · switching goes out live",
-        "scenes": "Scenes"
+        "scenes": "Scenes",
+        "mod": {
+          "blockedTerms": "Blocked terms",
+          "blockedTermsHint": "Twitch holds back chat messages that contain these words or phrases.",
+          "termLabel": "Word or phrase",
+          "block": "Block",
+          "termsUnavailable": "Twitch did not share the blocked terms list.",
+          "noTerms": "No blocked terms yet.",
+          "unblock": "Unblock",
+          "deleteMessage": "Delete message",
+          "timeout10": "Time out for 10 minutes",
+          "more": "More mod actions",
+          "off": "off",
+          "clearTitle": "Clear chat for everyone?",
+          "clearDescription": "Twitch removes every message now in chat for all viewers.",
+          "cancel": "Cancel",
+          "clear": "Clear chat",
+          "slow": "Slow",
+          "followers": "Followers",
+          "anyFollower": "any",
+          "emoteOnly": "Emote only",
+          "subsOnly": "Subs only",
+          "unique": "Unique chat",
+          "shieldOn": "Shield mode on",
+          "shield": "Shield mode",
+          "blockedTermsCount_one": "Blocked terms ({{count}})",
+          "blockedTermsCount_other": "Blocked terms ({{count}})",
+          "needsReauth": "Some mod tools need new Twitch permissions. Sign out of Twitch in Orca settings and sign in again.",
+          "noRecent": "No messages from them in this window.",
+          "reason": "Reason",
+          "reasonHint": "Optional for timeouts and bans; required to warn.",
+          "timeout": "Time out",
+          "actions": "Actions",
+          "warn": "Warn",
+          "unban": "Unban",
+          "blockTerm": "Block a term…",
+          "roles": "Roles",
+          "makeMod": "Make moderator",
+          "makeVip": "Make VIP",
+          "removeMod": "Remove moderator",
+          "removeVip": "Remove VIP",
+          "ban": "Ban {{login}}",
+          "unreachable": "Could not reach Twitch.",
+          "blockedTermsCount": "Blocked terms ({{count}})"
+        }
       }
     },
     "i18n": {

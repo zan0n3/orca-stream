@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { streamHealth, type StreamPreviewState } from '../../../../shared/stream-preview'
 import { formatBitrate, formatPercent, formatTimecode } from './stream-desk-format'
 import { useStreamPreview } from './use-stream-desk-data'
@@ -55,34 +56,36 @@ function rateTone(part: number, total: number): 'warn' | 'bad' | undefined {
 }
 
 function StreamMetrics({ state }: { state: StreamPreviewState }): React.JSX.Element {
+  const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const health = streamHealth(state)
   return (
     <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3">
       <Metric
-        label={translate('auto.components.streamDesk.health', 'Stream health')}
+        label={t('auto.components.streamDesk.health', 'Stream health')}
         value={healthLabel(health)}
         tone={health === 'bad' ? 'bad' : health === 'warn' ? 'warn' : undefined}
       />
       <Metric
-        label={translate('auto.components.streamDesk.bitrate', 'Bitrate')}
+        label={t('auto.components.streamDesk.bitrate', 'Bitrate')}
         value={formatBitrate(state.kbps)}
       />
       <Metric
-        label={translate('auto.components.streamDesk.dropped', 'Dropped (network)')}
-        value={`${state.droppedFrames.toLocaleString()} · ${formatPercent(state.droppedFrames, state.totalFrames)}`}
+        label={t('auto.components.streamDesk.dropped', 'Dropped (network)')}
+        value={`${state.droppedFrames.toLocaleString(intlLocale)} · ${formatPercent(state.droppedFrames, state.totalFrames)}`}
         tone={rateTone(state.droppedFrames, state.totalFrames)}
       />
       <Metric
-        label={translate('auto.components.streamDesk.fps', 'FPS')}
+        label={t('auto.components.streamDesk.fps', 'FPS')}
         value={state.fps === null ? '–' : state.fps.toFixed(0)}
       />
       <Metric
-        label={translate('auto.components.streamDesk.cpu', 'OBS CPU')}
+        label={t('auto.components.streamDesk.cpu', 'OBS CPU')}
         value={state.cpuPercent === null ? '–' : `${state.cpuPercent}%`}
       />
       <Metric
-        label={translate('auto.components.streamDesk.skipped', 'Skipped (render · encoder)')}
-        value={`${state.renderSkippedFrames.toLocaleString()} · ${state.encoderSkippedFrames.toLocaleString()}`}
+        label={t('auto.components.streamDesk.skipped', 'Skipped (render · encoder)')}
+        value={`${state.renderSkippedFrames.toLocaleString(intlLocale)} · ${state.encoderSkippedFrames.toLocaleString(intlLocale)}`}
         tone={state.encoderSkippedFrames > 0 || state.renderSkippedFrames > 0 ? 'warn' : undefined}
       />
     </div>
@@ -91,6 +94,7 @@ function StreamMetrics({ state }: { state: StreamPreviewState }): React.JSX.Elem
 
 /** Stream tab: what viewers see right now (OBS program output), output health and scene switching. */
 export function StreamDeskPreviewTab({ now }: { now: number }): React.JSX.Element {
+  const t = useTranslate()
   const { state, frame, available, setScene } = useStreamPreview()
   const stale = frame !== null && now - frame.capturedAt > STALE_FRAME_MS
   return (
@@ -99,7 +103,7 @@ export function StreamDeskPreviewTab({ now }: { now: number }): React.JSX.Elemen
         {frame ? (
           <img
             src={frame.dataUrl}
-            alt={translate('auto.components.streamDesk.previewAlt', 'What viewers see on stream')}
+            alt={t('auto.components.streamDesk.previewAlt', 'What viewers see on stream')}
             className={cn('size-full object-contain', stale && 'opacity-50')}
             draggable={false}
           />
@@ -112,13 +116,13 @@ export function StreamDeskPreviewTab({ now }: { now: number }): React.JSX.Elemen
             )}
             <span>
               {!available
-                ? translate(
+                ? t(
                     'auto.components.streamDesk.restartNeeded',
                     'Restart Orca to turn on the stream preview.'
                   )
                 : state.connected
-                  ? translate('auto.components.streamDesk.noFrame', 'Waiting for the first frame…')
-                  : translate(
+                  ? t('auto.components.streamDesk.noFrame', 'Waiting for the first frame…')
+                  : t(
                       'auto.components.streamDesk.waitingObs',
                       'Waiting for OBS. Open OBS (or press Go live); this tab connects by itself.'
                     )}
@@ -130,24 +134,24 @@ export function StreamDeskPreviewTab({ now }: { now: number }): React.JSX.Elemen
           {state.streaming ? (
             <Badge variant="destructive">
               <Radio className="size-3" />
-              {translate('auto.components.streamDesk.live', 'LIVE')}
+              {t('auto.components.streamDesk.live', 'LIVE')}
               <span className="font-normal tabular-nums">{formatTimecode(state.timecode)}</span>
             </Badge>
           ) : null}
           {state.recording ? (
             <Badge variant="secondary">
               <Circle className="size-2.5 fill-destructive text-destructive" />
-              {translate('auto.components.streamDesk.recording', 'REC')}
+              {t('auto.components.streamDesk.recording', 'REC')}
             </Badge>
           ) : null}
           {state.reconnecting ? (
             <Badge variant="secondary">
-              {translate('auto.components.streamDesk.reconnecting', 'Reconnecting…')}
+              {t('auto.components.streamDesk.reconnecting', 'Reconnecting…')}
             </Badge>
           ) : null}
           {stale ? (
             <Badge variant="secondary">
-              {translate('auto.components.streamDesk.previewPaused', 'Preview paused')}
+              {t('auto.components.streamDesk.previewPaused', 'Preview paused')}
             </Badge>
           ) : null}
         </div>
@@ -159,11 +163,8 @@ export function StreamDeskPreviewTab({ now }: { now: number }): React.JSX.Elemen
         <section className="space-y-2">
           <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
             {state.streaming
-              ? translate(
-                  'auto.components.streamDesk.scenesLive',
-                  'Scenes · switching goes out live'
-                )
-              : translate('auto.components.streamDesk.scenes', 'Scenes')}
+              ? t('auto.components.streamDesk.scenesLive', 'Scenes · switching goes out live')
+              : t('auto.components.streamDesk.scenes', 'Scenes')}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {state.scenes.map((scene) => (

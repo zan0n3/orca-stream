@@ -27,6 +27,7 @@ import { TwitchChatHistoryStore } from '../twitch/twitch-chat-history-store'
 const BROADCAST_THROTTLE_MS = 100
 // Why: Twitch's viewer count itself only updates every minute or so.
 const STATS_POLL_MS = 30_000
+const STATS_MAX_BACKOFF_MS = 5 * 60_000
 
 const twitchFetch: TwitchFetch = (url, init) => net.fetch(url, init)
 let client: TwitchChatClient | null = null
@@ -36,7 +37,8 @@ let unsubscribeSettings: (() => void) | null = null
 let broadcastTimer: ReturnType<typeof setTimeout> | null = null
 const snapshotListeners = new Set<(snapshot: TwitchChatSnapshot) => void>()
 let stats: TwitchStreamStats | null = null
-let statsTimer: ReturnType<typeof setInterval> | null = null
+let statsTimer: ReturnType<typeof setTimeout> | null = null
+let statsDelayMs = STATS_POLL_MS
 let statsGeneration = 0
 const statsListeners = new Set<(stats: TwitchStreamStats | null) => void>()
 
@@ -61,12 +63,30 @@ function setStats(next: TwitchStreamStats | null): void {
   }
 }
 
+function scheduleStats(delayMs: number): void {
+  statsTimer = setTimeout(() => {
+    statsTimer = null
+    void refreshStats()
+  }, delayMs)
+  statsTimer.unref?.()
+}
+
+// Twitch has no push for these numbers. Polling stops while signed out or without a channel
+// (sign-in and channel changes call this again) and backs off while Twitch keeps failing.
 async function refreshStats(): Promise<void> {
+  if (statsTimer) {
+    clearTimeout(statsTimer)
+    statsTimer = null
+  }
   const generation = ++statsGeneration
   try {
     const next = sender ? await fetchTwitchStreamStats(twitchFetch, sender) : null
     if (generation === statsGeneration) {
       setStats(next)
+      statsDelayMs = STATS_POLL_MS
+      if (next) {
+        scheduleStats(statsDelayMs)
+      }
     }
   } catch (error) {
     // Why keep the last numbers: one failed poll should not blank the dashboard mid-stream.
@@ -74,6 +94,10 @@ async function refreshStats(): Promise<void> {
       '[twitch-chat] could not refresh stream stats:',
       error instanceof Error ? error.message : error
     )
+    if (generation === statsGeneration) {
+      statsDelayMs = Math.min(statsDelayMs * 2, STATS_MAX_BACKOFF_MS)
+      scheduleStats(statsDelayMs)
+    }
   }
 }
 
@@ -163,7 +187,8 @@ export function registerTwitchChatHandlers(store: Store): void {
   chat.setChannel(initialChannel)
   history = new TwitchChatHistoryStore(join(app.getPath('userData'), 'twitch-chat-history.json'))
   if (initialChannel) {
-    chat.restoreMessages(initialChannel, history.load(initialChannel))
+    // Why after connect: restoreMessages skips itself once live chat has already arrived.
+    void history.load(initialChannel).then((saved) => chat.restoreMessages(initialChannel, saved))
   }
   unsubscribeSettings = store.onSettingsChanged((updates, settings) => {
     if ('experimentalTwitchChat' in updates || 'twitchChatChannel' in updates) {
@@ -188,8 +213,6 @@ export function registerTwitchChatHandlers(store: Store): void {
   sender = chatSender
   const moderator = new TwitchChatModerator(twitchFetch, chatSender)
   void refreshStats()
-  statsTimer = setInterval(() => void refreshStats(), STATS_POLL_MS)
-  statsTimer.unref?.()
 
   ipcMain.removeHandler('twitchChat:getSnapshot')
   ipcMain.removeHandler('twitchChat:getAuthState')
@@ -231,16 +254,17 @@ export function disposeTwitchChat(): void {
     clearTimeout(broadcastTimer)
     broadcastTimer = null
   }
-  history?.flush()
+  void history?.flush()
   history = null
   client?.dispose()
   client = null
   sender?.cancelSignIn()
   sender = null
   if (statsTimer) {
-    clearInterval(statsTimer)
+    clearTimeout(statsTimer)
     statsTimer = null
   }
+  statsDelayMs = STATS_POLL_MS
   statsGeneration += 1
   stats = null
 }

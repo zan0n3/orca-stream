@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { CircleAlert, CircleCheck, CircleX, Loader2, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import {
   STREAM_AUDIO_CHECK_IDS,
   STREAM_AUDIO_CHECK_SECONDS,
@@ -9,6 +10,7 @@ import {
   type StreamAudioCheckResult,
   type StreamAudioCheckStatus
 } from '../../../../shared/stream-audio'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 
 function checkCopy(id: StreamAudioCheckId): { title: string; how: string; prompt: string } {
   switch (id) {
@@ -84,11 +86,10 @@ function Countdown({ seconds, prompt }: { seconds: number; prompt: string }): Re
   const [left, setLeft] = useState(seconds)
   useEffect(() => {
     const started = Date.now()
-    const timer = setInterval(
-      () => setLeft(Math.max(0, seconds - Math.floor((Date.now() - started) / 1000))),
-      250
-    )
-    return () => clearInterval(timer)
+    return installWindowVisibilityInterval({
+      run: () => setLeft(Math.max(0, seconds - Math.floor((Date.now() - started) / 1000))),
+      intervalMs: 250
+    })
   }, [seconds])
   return (
     <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
@@ -112,6 +113,7 @@ export function StreamAudioChecks({
   onRun: (id: StreamAudioCheckId) => void
   onApply: (inputName: string, volumeDb: number) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <ul className="space-y-2">
       {STREAM_AUDIO_CHECK_IDS.map((id) => {
@@ -135,8 +137,8 @@ export function StreamAudioChecks({
               >
                 <Play />
                 {result
-                  ? translate('auto.components.right.sidebar.StreamAudio.again', 'Again')
-                  : translate('auto.components.right.sidebar.StreamAudio.run', 'Run')}
+                  ? t('auto.components.right.sidebar.StreamAudio.again', 'Again')
+                  : t('auto.components.right.sidebar.StreamAudio.run', 'Run')}
               </Button>
             </div>
             {running === id && STREAM_AUDIO_CHECK_SECONDS[id] > 0 ? (
@@ -160,11 +162,9 @@ export function StreamAudioChecks({
                           onApply(finding.suggestion.input, finding.suggestion.volumeDb)
                         }
                       >
-                        {translate(
-                          'auto.components.right.sidebar.StreamAudio.apply',
-                          'Set to {{db}} dB',
-                          { db: finding.suggestion.volumeDb.toFixed(1) }
-                        )}
+                        {t('auto.components.right.sidebar.StreamAudio.apply', 'Set to {{db}} dB', {
+                          db: finding.suggestion.volumeDb.toFixed(1)
+                        })}
                       </Button>
                     ) : null}
                   </li>

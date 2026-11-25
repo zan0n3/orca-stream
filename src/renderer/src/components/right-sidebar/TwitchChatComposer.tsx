@@ -3,6 +3,7 @@ import { SendHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import {
   TWITCH_CHAT_MAX_MESSAGE_LENGTH,
   type TwitchChatAuthState
@@ -14,6 +15,7 @@ type TwitchChatComposerProps = {
 }
 
 export function TwitchChatComposer({ auth, onSignIn }: TwitchChatComposerProps): React.JSX.Element {
+  const t = useTranslate()
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -50,13 +52,13 @@ export function TwitchChatComposer({ auth, onSignIn }: TwitchChatComposerProps):
     return (
       <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
         <span className="text-xs text-muted-foreground">
-          {translate(
+          {t(
             'auto.components.right.sidebar.TwitchChatComposer.signInHint',
             'Sign in to Twitch to chat.'
           )}
         </span>
         <Button variant="outline" size="xs" onClick={onSignIn}>
-          {translate('auto.components.right.sidebar.TwitchChatComposer.signIn', 'Sign in…')}
+          {t('auto.components.right.sidebar.TwitchChatComposer.signIn', 'Sign in…')}
         </Button>
       </div>
     )
@@ -72,12 +74,12 @@ export function TwitchChatComposer({ auth, onSignIn }: TwitchChatComposerProps):
           onChange={(event) => setText(event.target.value)}
           maxLength={TWITCH_CHAT_MAX_MESSAGE_LENGTH}
           disabled={sending}
-          placeholder={translate(
+          placeholder={t(
             'auto.components.right.sidebar.TwitchChatComposer.placeholder',
             'Chat as {{login}}',
             { login: auth.login }
           )}
-          aria-label={translate(
+          aria-label={t(
             'auto.components.right.sidebar.TwitchChatComposer.inputLabel',
             'Chat message'
           )}
@@ -88,7 +90,7 @@ export function TwitchChatComposer({ auth, onSignIn }: TwitchChatComposerProps):
           variant="ghost"
           size="icon-sm"
           disabled={sending || !text.trim()}
-          aria-label={translate('auto.components.right.sidebar.TwitchChatComposer.send', 'Send')}
+          aria-label={t('auto.components.right.sidebar.TwitchChatComposer.send', 'Send')}
         >
           <SendHorizontal />
         </Button>

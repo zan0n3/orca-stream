@@ -2,21 +2,22 @@ import React from 'react'
 import { Loader2, Radio } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { useStreamMode } from './use-stream-mode'
 
 export function StreamModeButton(): React.JSX.Element {
+  const t = useTranslate()
   const { state, pending, toggle } = useStreamMode()
   const active = state?.active === true
   const label = active
-    ? translate('auto.components.right.sidebar.streamMode.end', 'End stream')
-    : translate('auto.components.right.sidebar.streamMode.start', 'Go live')
+    ? t('auto.components.right.sidebar.streamMode.end', 'End stream')
+    : t('auto.components.right.sidebar.streamMode.start', 'Go live')
   const hint = active
-    ? translate(
+    ? t(
         'auto.components.right.sidebar.streamMode.endHint',
         'Closes the chat window and runs your stream-stop script.'
       )
-    : translate(
+    : t(
         'auto.components.right.sidebar.streamMode.hint',
         'Opens the chat window and runs your stream-start script.'
       )

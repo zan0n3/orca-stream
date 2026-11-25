@@ -20,6 +20,8 @@ const LOOKUP_TIMEOUT_MS = 15_000
 const RECHECK_OFFLINE_MS = 30_000
 const RECHECK_LIVE_MS = 60_000
 const READ_INTERVAL_MS = 1_000
+// Why: a quiet chat backs off to this; the first new message snaps back to READ_INTERVAL_MS.
+const READ_IDLE_MAX_MS = 5_000
 const KEPT_MESSAGES = 200
 
 type YouTubeChatControllerOptions = {
@@ -56,7 +58,8 @@ export class YouTubeChatController {
   private loadedVideoId: string | null = null
   private bounds: Rectangle | null = null
   private recheckTimer: ReturnType<typeof setTimeout> | null = null
-  private readTimer: ReturnType<typeof setInterval> | null = null
+  private readTimer: ReturnType<typeof setTimeout> | null = null
+  private readDelayMs = READ_INTERVAL_MS
   private reading = false
   private lookupGeneration = 0
   private offlineStreak = 0
@@ -196,14 +199,14 @@ export class YouTubeChatController {
     contents.setAudioMuted(true)
     this.options.window.contentView.addChildView(view)
     this.view = view
-    this.readTimer = setInterval(() => void this.readPage(), READ_INTERVAL_MS)
-    this.readTimer.unref?.()
+    this.readDelayMs = READ_INTERVAL_MS
+    this.scheduleRead(view)
     return view
   }
 
   private destroyView(): void {
     if (this.readTimer) {
-      clearInterval(this.readTimer)
+      clearTimeout(this.readTimer)
       this.readTimer = null
     }
     const view = this.view
@@ -240,45 +243,71 @@ export class YouTubeChatController {
     view.setVisible(true)
   }
 
-  private async readPage(): Promise<void> {
+  private scheduleRead(view: WebContentsView): void {
+    this.readTimer = setTimeout(() => {
+      this.readTimer = null
+      void this.readPage().then((changed) => {
+        if (this.view !== view || this.disposed) {
+          return
+        }
+        this.readDelayMs = changed
+          ? READ_INTERVAL_MS
+          : Math.min(this.readDelayMs * 2, READ_IDLE_MAX_MS)
+        this.scheduleRead(view)
+      })
+    }, this.readDelayMs)
+    this.readTimer.unref?.()
+  }
+
+  /** True when the chat or page state changed. */
+  private async readPage(): Promise<boolean> {
     const view = this.view
     if (this.reading || !view || view.webContents.isDestroyed() || view.webContents.isLoading()) {
-      return
+      return false
     }
     this.reading = true
+    let changed = false
     const videoId = this.loadedVideoId
     try {
       const raw: unknown = await view.webContents.executeJavaScriptInIsolatedWorld(
         YOUTUBE_CHAT_READER_WORLD_ID,
         [{ code: YOUTUBE_CHAT_READER_SCRIPT }]
       )
-      if (this.view !== view || videoId !== this.loadedVideoId) {
-        return
-      }
-      const scrape = sanitizeYouTubeChatScrape(raw)
-      const page = this.state.page
-      if (
-        !page ||
-        page.chatPresent !== scrape.page.chatPresent ||
-        page.canSend !== scrape.page.canSend ||
-        page.notice !== scrape.page.notice
-      ) {
-        this.setState({ ...this.state, page: scrape.page })
-      }
-      const next = reconcileYouTubeChatMessages(
-        this.messages,
-        scrape.messages,
-        Date.now(),
-        KEPT_MESSAGES
-      )
-      if (next.changed) {
-        this.setMessages(next.messages)
+      // Why: a view swapped or a video changed mid-read makes this scrape stale.
+      if (this.view === view && videoId === this.loadedVideoId) {
+        changed = this.applyScrape(raw)
       }
     } catch {
       // Why ignore: the page may be mid-navigation; the next tick reads again.
-    } finally {
-      this.reading = false
     }
+    this.reading = false
+    return changed
+  }
+
+  private applyScrape(raw: unknown): boolean {
+    let changed = false
+    const scrape = sanitizeYouTubeChatScrape(raw)
+    const page = this.state.page
+    if (
+      !page ||
+      page.chatPresent !== scrape.page.chatPresent ||
+      page.canSend !== scrape.page.canSend ||
+      page.notice !== scrape.page.notice
+    ) {
+      this.setState({ ...this.state, page: scrape.page })
+      changed = true
+    }
+    const next = reconcileYouTubeChatMessages(
+      this.messages,
+      scrape.messages,
+      Date.now(),
+      KEPT_MESSAGES
+    )
+    if (next.changed) {
+      this.setMessages(next.messages)
+      changed = true
+    }
+    return changed
   }
 
   private setMessages(messages: YouTubeChatMessage[]): void {

@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain } from 'electron'
-import { writeSecureFile } from '../../shared/secure-storage/secure-file'
+import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic-file-write'
 import type { Store } from '../persistence/loading-store/store'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type { TwitchChatSnapshot } from '../../shared/twitch-chat-types'
@@ -14,7 +14,10 @@ import {
   type StreamOverlayStatus
 } from '../../shared/stream-overlay'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
-import { projectStreamOverlayAgents } from '../stream-overlay/stream-overlay-agents'
+import {
+  nextStreamOverlayAgentExpiry,
+  projectStreamOverlayAgents
+} from '../stream-overlay/stream-overlay-agents'
 import { setStreamPrivacy } from './stream-privacy'
 import { setStreamMode } from './stream-mode'
 import {
@@ -34,8 +37,6 @@ import { mergeYouTubeIntoChatPayload } from '../stream-overlay/stream-overlay-yo
 
 const OVERLAY_CHAT_MESSAGE_LIMIT = 50
 const AGENT_PUBLISH_THROTTLE_MS = 250
-// Why: "done" rows age out by time, not by a hook event, so republish periodically.
-const AGENT_REFRESH_MS = 30_000
 
 let teardown: (() => void) | null = null
 let readyUrls: ((page: StreamOverlayPage, query?: string) => string | null) | null = null
@@ -85,21 +86,39 @@ function controlUrlFiles(): { privacy: string; live: string } {
   }
 }
 
-function writePrivacyUrlFile(status: StreamOverlayStatus, token: string | undefined): void {
+async function writeControlUrlFiles(
+  status: StreamOverlayStatus,
+  token: string | undefined
+): Promise<void> {
   const files = controlUrlFiles()
-  try {
-    if (status.state === 'listening' && token) {
-      const base = `http://127.0.0.1:${status.port}`
-      const query = `token=${encodeURIComponent(token)}`
-      writeSecureFile(files.privacy, `${base}${STREAM_PRIVACY_PATH}?${query}&action=toggle\n`)
-      writeSecureFile(files.live, `${base}${STREAM_MODE_PATH}?${query}&action=start\n`)
-    } else {
-      rmSync(files.privacy, { force: true })
-      rmSync(files.live, { force: true })
-    }
-  } catch (error) {
-    console.warn('[stream-overlay] could not write the stream control URL files', error)
+  if (status.state === 'listening' && token) {
+    const base = `http://127.0.0.1:${status.port}`
+    const query = `token=${encodeURIComponent(token)}`
+    // Why 0600: the URLs carry the overlay token.
+    await writePluginFileAtomically(
+      files.privacy,
+      `${base}${STREAM_PRIVACY_PATH}?${query}&action=toggle\n`,
+      { mode: 0o600 }
+    )
+    await writePluginFileAtomically(
+      files.live,
+      `${base}${STREAM_MODE_PATH}?${query}&action=start\n`,
+      { mode: 0o600 }
+    )
+  } else {
+    await rm(files.privacy, { force: true })
+    await rm(files.live, { force: true })
   }
+}
+
+// Why chained: status can flip faster than a write lands; the files must end at the latest status.
+let controlUrlWrite: Promise<void> = Promise.resolve()
+function writePrivacyUrlFile(status: StreamOverlayStatus, token: string | undefined): void {
+  controlUrlWrite = controlUrlWrite
+    .then(() => writeControlUrlFiles(status, token))
+    .catch((error: unknown) => {
+      console.warn('[stream-overlay] could not write the stream control URL files', error)
+    })
 }
 
 function broadcast(channel: string, payload: unknown): void {
@@ -146,10 +165,22 @@ export function registerStreamOverlayHandlers(store: Store): void {
     }
   })
 
+  // Why: "done" rows age out by time, not by a hook event, so republish when the next one expires.
+  let expiryTimer: ReturnType<typeof setTimeout> | null = null
   // Why both: OBS browser sources read the overlay server; the stream desk window reads IPC.
   const publishAgents = (): void => {
     overlay.publishAgents(getAgentsPayload())
     broadcast('streamOverlay:dashboardChanged', getDashboard())
+    if (expiryTimer) {
+      clearTimeout(expiryTimer)
+      expiryTimer = null
+    }
+    const now = Date.now()
+    const expiry = nextStreamOverlayAgentExpiry(agentHookServer.getStatusSnapshot(), now)
+    if (expiry !== null) {
+      expiryTimer = setTimeout(publishAgents, expiry - now)
+      expiryTimer.unref?.()
+    }
   }
   let agentTimer: ReturnType<typeof setTimeout> | null = null
   const publishAgentsSoon = (): void => {
@@ -162,8 +193,7 @@ export function registerStreamOverlayHandlers(store: Store): void {
     }, AGENT_PUBLISH_THROTTLE_MS)
     agentTimer.unref?.()
   }
-  const refreshTimer = setInterval(publishAgents, AGENT_REFRESH_MS)
-  refreshTimer.unref?.()
+  publishAgents()
 
   const unsubscribeChat = subscribeTwitchChatSnapshots((snapshot) =>
     overlay.publishChat(toCombinedChatPayload(snapshot))
@@ -206,7 +236,9 @@ export function registerStreamOverlayHandlers(store: Store): void {
     unsubscribeStats()
     unsubscribeAgents()
     unsubscribeSettings()
-    clearInterval(refreshTimer)
+    if (expiryTimer) {
+      clearTimeout(expiryTimer)
+    }
     if (agentTimer) {
       clearTimeout(agentTimer)
     }

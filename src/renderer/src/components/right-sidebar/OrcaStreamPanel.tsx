@@ -4,7 +4,7 @@ import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { normalizeTwitchChannel } from '../../../../shared/twitch-chat-channel'
 import { StreamModeButton, StreamModeHookError } from './StreamModeButton'
 import { StreamPrivacyButton } from './StreamPrivacyButton'
@@ -19,10 +19,8 @@ type StreamPanelTab = 'chat' | 'suno' | 'audio'
 let lastStreamPanelTab: StreamPanelTab = 'chat'
 
 function OpenStreamDeskButton(): React.JSX.Element | null {
-  const label = translate(
-    'auto.components.right.sidebar.OrcaStreamPanel.openDesk',
-    'Open stream desk'
-  )
+  const t = useTranslate()
+  const label = t('auto.components.right.sidebar.OrcaStreamPanel.openDesk', 'Open stream desk')
   // Why guard: a renderer hot reload can run before the main process has this API.
   if (!window.api.streamMode.openDesk) {
     return null
@@ -74,6 +72,7 @@ function StreamControlsBar(): React.JSX.Element {
 }
 
 export default function OrcaStreamPanel(): React.JSX.Element {
+  const t = useTranslate()
   const [tab, setTab] = useState<StreamPanelTab>(lastStreamPanelTab)
   const selectTab = (value: string): void => {
     const next: StreamPanelTab = value === 'suno' || value === 'audio' ? value : 'chat'
@@ -87,15 +86,15 @@ export default function OrcaStreamPanel(): React.JSX.Element {
           <TabsList variant="line" className="h-8">
             <TabsTrigger value="chat">
               <MessageSquare />
-              {translate('auto.components.right.sidebar.OrcaStreamPanel.chat', 'Chat')}
+              {t('auto.components.right.sidebar.OrcaStreamPanel.chat', 'Chat')}
             </TabsTrigger>
             <TabsTrigger value="suno">
               <Music />
-              {translate('auto.components.right.sidebar.OrcaStreamPanel.suno', 'Suno')}
+              {t('auto.components.right.sidebar.OrcaStreamPanel.suno', 'Suno')}
             </TabsTrigger>
             <TabsTrigger value="audio">
               <Volume2 />
-              {translate('auto.components.right.sidebar.OrcaStreamPanel.audio', 'Audio')}
+              {t('auto.components.right.sidebar.OrcaStreamPanel.audio', 'Audio')}
             </TabsTrigger>
           </TabsList>
         </Tabs>

@@ -9,8 +9,24 @@ export function formatElapsed(since: number, now: number): string {
     : `${minutes}m ${String(seconds).padStart(2, '0')}s`
 }
 
-export function formatCount(value: number | null | undefined): string {
-  return value === null || value === undefined ? '–' : value.toLocaleString()
+export function formatCount(value: number | null | undefined, intlLocale: string): string {
+  return value === null || value === undefined ? '–' : value.toLocaleString(intlLocale)
+}
+
+const DURATION_UNITS = [
+  { unit: 'day', seconds: 86_400 },
+  { unit: 'hour', seconds: 3600 },
+  { unit: 'minute', seconds: 60 }
+] as const
+
+/** Largest whole unit, narrow ("10m", "1h", "7d" in English), like the chat notices. */
+export function formatShortDuration(seconds: number, intlLocale: string): string {
+  const match = DURATION_UNITS.find((entry) => seconds % entry.seconds === 0)
+  const unit = match?.unit ?? 'second'
+  const amount = match ? seconds / match.seconds : seconds
+  return new Intl.NumberFormat(intlLocale, { style: 'unit', unit, unitDisplay: 'narrow' }).format(
+    amount
+  )
 }
 
 /** OBS timecodes are HH:MM:SS.mmm; the desk shows whole seconds. */

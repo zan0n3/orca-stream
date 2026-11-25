@@ -19,6 +19,7 @@ import {
 import type { ObsSession, ObsSessionOptions } from './obs-websocket-session'
 import { meterLevel, pickAudioRoles } from './stream-audio-inputs'
 import { SUNO_OBS_INPUT } from './suno-stream-player'
+import { payloadField, payloadString } from '../../shared/stream-payload-fields'
 
 // obs-websocket EventSubscription bits.
 const EVENTS_INPUTS = 1 << 3
@@ -31,14 +32,6 @@ type StreamAudioMixerOptions = {
   onState: (state: StreamAudioState) => void
   onLevels: (levels: Record<string, StreamAudioLevel>) => void
   sleep?: (ms: number) => Promise<void>
-}
-
-function stringField(value: unknown, key: string): string | null {
-  if (typeof value !== 'object' || value === null) {
-    return null
-  }
-  const field: unknown = Reflect.get(value, key)
-  return typeof field === 'string' ? field : null
 }
 
 /** The Audio tab's link to OBS: mixer state, live meters, fader/mute control and sound checks. */
@@ -174,7 +167,6 @@ export class StreamAudioMixer {
       })
       .then(async (session) => {
         this.session = session
-        this.startLevelPush()
         await this.refresh()
         return session
       })
@@ -208,6 +200,7 @@ export class StreamAudioMixer {
     this.session = null
     this.stopLevelPush()
     this.latest = {}
+    this.options.onLevels(this.latest)
     this.setState({ connected: false, channels: [], error: 'The connection to OBS closed.' })
     this.scheduleReconnect()
   }
@@ -234,7 +227,7 @@ export class StreamAudioMixer {
     const inputs = Array.isArray(list.inputs) ? list.inputs : []
     const channels: StreamAudioChannel[] = []
     for (const input of inputs) {
-      const name = stringField(input, 'inputName')
+      const name = payloadString(input, 'inputName')
       if (!name) {
         continue
       }
@@ -243,7 +236,8 @@ export class StreamAudioMixer {
         const mute = await session.request('GetInputMute', { inputName: name })
         channels.push({
           name,
-          kind: stringField(input, 'unversionedInputKind') ?? stringField(input, 'inputKind') ?? '',
+          kind:
+            payloadString(input, 'unversionedInputKind') ?? payloadString(input, 'inputKind') ?? '',
           volumeDb: Number(volume.inputVolumeDb),
           muted: mute.inputMuted === true
         })
@@ -259,21 +253,20 @@ export class StreamAudioMixer {
       const inputs = Array.isArray(data.inputs) ? data.inputs : []
       const levels: Record<string, StreamAudioLevel> = {}
       for (const input of inputs) {
-        const name = stringField(input, 'inputName')
-        const levelsMul: unknown =
-          typeof input === 'object' && input !== null ? Reflect.get(input, 'inputLevelsMul') : null
+        const name = payloadString(input, 'inputName')
         if (name) {
-          levels[name] = meterLevel(levelsMul)
+          levels[name] = meterLevel(payloadField(input, 'inputLevelsMul'))
         }
       }
       this.latest = levels
+      this.scheduleLevelPush()
       for (const recorder of this.recorders) {
         recorder(levels)
       }
       return
     }
     if (type === 'InputVolumeChanged' || type === 'InputMuteStateChanged') {
-      const name = stringField(data, 'inputName')
+      const name = payloadString(data, 'inputName')
       this.setState({
         ...this.state,
         channels: this.state.channels.map((channel) =>
@@ -291,14 +284,20 @@ export class StreamAudioMixer {
     }
   }
 
-  private startLevelPush(): void {
-    this.stopLevelPush()
-    this.levelTimer = setInterval(() => this.options.onLevels(this.latest), LEVEL_PUSH_MS)
+  // Why throttle on OBS's meter events: about 20/s arrive; the Audio tab needs at most 10/s.
+  private scheduleLevelPush(): void {
+    if (this.levelTimer) {
+      return
+    }
+    this.levelTimer = setTimeout(() => {
+      this.levelTimer = null
+      this.options.onLevels(this.latest)
+    }, LEVEL_PUSH_MS)
   }
 
   private stopLevelPush(): void {
     if (this.levelTimer) {
-      clearInterval(this.levelTimer)
+      clearTimeout(this.levelTimer)
       this.levelTimer = null
     }
   }

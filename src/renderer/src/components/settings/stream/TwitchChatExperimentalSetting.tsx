@@ -1,6 +1,6 @@
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { normalizeTwitchChannel } from '../../../../../shared/twitch-chat-channel'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { Label } from '../../ui/label'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { Switch } from '../../ui/switch'
@@ -17,15 +17,16 @@ export function TwitchChatExperimentalSetting({
   settings,
   updateSettings
 }: TwitchChatExperimentalSettingProps): React.JSX.Element {
+  const t = useTranslate()
   const enabled = settings.experimentalTwitchChat === true
   const rawChannel = settings.twitchChatChannel ?? ''
   const invalid = rawChannel !== '' && normalizeTwitchChannel(rawChannel) === null
-  const title = translate('auto.components.settings.twitchChat.title', 'Twitch chat')
+  const title = t('auto.components.settings.twitchChat.title', 'Twitch chat')
 
   return (
     <SearchableSetting
       title={title}
-      description={translate(
+      description={t(
         'auto.components.settings.twitchChat.description',
         'Show a Twitch channel’s live chat in the right sidebar.'
       )}
@@ -37,7 +38,7 @@ export function TwitchChatExperimentalSetting({
         <div className="min-w-0 shrink space-y-0.5">
           <Label>{title}</Label>
           <p className="text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.settings.twitchChat.copy',
               'Adds a Twitch Chat tab to the right sidebar. Reading chat needs no login; sign in below to send messages.'
             )}
@@ -45,10 +46,7 @@ export function TwitchChatExperimentalSetting({
         </div>
         <Switch
           checked={enabled}
-          aria-label={translate(
-            'auto.components.settings.twitchChat.toggleLabel',
-            'Toggle Twitch chat'
-          )}
+          aria-label={t('auto.components.settings.twitchChat.toggleLabel', 'Toggle Twitch chat')}
           onCheckedChange={() => updateSettings({ experimentalTwitchChat: !enabled })}
         />
       </div>
@@ -56,13 +54,13 @@ export function TwitchChatExperimentalSetting({
         <div className="ml-4 space-y-4 border-l border-border pl-4">
           <div className="space-y-2">
             <Label htmlFor="twitch-chat-channel">
-              {translate('auto.components.settings.twitchChat.channelLabel', 'Channel')}
+              {t('auto.components.settings.twitchChat.channelLabel', 'Channel')}
             </Label>
             <DebouncedSettingsTextInput
               id="twitch-chat-channel"
               value={rawChannel}
               commit={(next) => updateSettings({ twitchChatChannel: next })}
-              placeholder={translate(
+              placeholder={t(
                 'auto.components.settings.twitchChat.channelPlaceholder',
                 'Channel name or twitch.tv link'
               )}
@@ -73,11 +71,11 @@ export function TwitchChatExperimentalSetting({
             />
             <p id="twitch-chat-channel-description" className="text-xs text-muted-foreground">
               {invalid
-                ? translate(
+                ? t(
                     'auto.components.settings.twitchChat.channelInvalid',
                     'Use a channel name like “mychannel” or a twitch.tv link.'
                   )
-                : translate(
+                : t(
                     'auto.components.settings.twitchChat.channelHint',
                     'Usually your own channel. Changes apply right away.'
                   )}

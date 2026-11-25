@@ -4,6 +4,7 @@ import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { YouTubeChatState } from '../../../../shared/youtube-live-chat'
 
 function describeState(state: YouTubeChatState | null): { text: string; warn: boolean } {
@@ -87,6 +88,7 @@ export function StreamDeskYouTubeTab({
 }: {
   state: YouTubeChatState | null
 }): React.JSX.Element {
+  const t = useTranslate()
   const frameRef = useRef<HTMLDivElement>(null)
   const [input, setInput] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
@@ -150,7 +152,7 @@ export function StreamDeskYouTubeTab({
       >
         {showView
           ? null
-          : translate(
+          : t(
               'auto.components.streamDesk.youtubeEmpty',
               'YouTube chat appears here once the channel has a live or scheduled broadcast.'
             )}
@@ -166,17 +168,17 @@ export function StreamDeskYouTubeTab({
             value={input}
             maxLength={200}
             onChange={(event) => setInput(event.target.value)}
-            placeholder={translate(
+            placeholder={t(
               'auto.components.streamDesk.youtubeVideoPlaceholder',
               'Video id or link (empty = find on channel)'
             )}
-            aria-label={translate(
+            aria-label={t(
               'auto.components.streamDesk.youtubeVideoLabel',
               'YouTube video id or link'
             )}
           />
           <Button type="submit" variant="outline">
-            {translate('auto.components.streamDesk.youtubeSetVideo', 'Set')}
+            {t('auto.components.streamDesk.youtubeSetVideo', 'Set')}
           </Button>
           <Button
             type="button"
@@ -184,7 +186,7 @@ export function StreamDeskYouTubeTab({
             onClick={() => void window.api.youtubeChat?.recheck().catch(() => {})}
           >
             <RefreshCw />
-            {translate('auto.components.streamDesk.youtubeRecheck', 'Check now')}
+            {t('auto.components.streamDesk.youtubeRecheck', 'Check now')}
           </Button>
         </div>
       </form>

@@ -1,6 +1,7 @@
 import React from 'react'
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import TwitchChatPanel from '../right-sidebar/TwitchChatPanel'
 import type { StreamDeskDashboard, StreamOverlayAgent } from '../../../../shared/stream-overlay'
 import type { TwitchChatMessage } from '../../../../shared/twitch-chat-types'
@@ -71,6 +72,8 @@ function StreamDeskSidebar({
   dashboard: StreamDeskDashboard | null
   now: number
 }): React.JSX.Element {
+  const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const stats = dashboard?.stats ?? null
   const live = stats?.live === true
   const agents = dashboard?.agents ?? []
@@ -80,51 +83,51 @@ function StreamDeskSidebar({
     <aside className="order-first flex max-h-[40vh] min-h-0 flex-col border-b border-border bg-card md:order-none md:max-h-none md:border-b-0 md:border-l">
       <div className="grid shrink-0 grid-cols-2 gap-px border-b border-border bg-border">
         <StatTile
-          value={live ? formatCount(stats.viewerCount) : '–'}
-          label={translate('auto.components.streamDesk.viewers', 'Viewers')}
+          value={live ? formatCount(stats.viewerCount, intlLocale) : '–'}
+          label={t('auto.components.streamDesk.viewers', 'Viewers')}
         />
         <StatTile
-          value={formatCount(stats?.followerCount)}
-          label={translate('auto.components.streamDesk.followers', 'Followers')}
+          value={formatCount(stats?.followerCount, intlLocale)}
+          label={t('auto.components.streamDesk.followers', 'Followers')}
         />
         <StatTile
-          value={formatCount(stats?.chatterCount)}
-          label={translate('auto.components.streamDesk.inChat', 'In chat')}
+          value={formatCount(stats?.chatterCount, intlLocale)}
+          label={t('auto.components.streamDesk.inChat', 'In chat')}
         />
         <StatTile
           value={live && stats.startedAt ? formatElapsed(stats.startedAt, now) : '–'}
-          label={translate('auto.components.streamDesk.liveFor', 'Live for')}
+          label={t('auto.components.streamDesk.liveFor', 'Live for')}
         />
       </div>
-      <SectionLabel>{translate('auto.components.streamDesk.agents', 'Agents')}</SectionLabel>
+      <SectionLabel>{t('auto.components.streamDesk.agents', 'Agents')}</SectionLabel>
       <div className="flex shrink-0 flex-col gap-1.5 px-3 pb-2">
         {agents.length === 0 ? (
           <span className="text-xs text-muted-foreground">
-            {translate('auto.components.streamDesk.noAgents', 'No agents running.')}
+            {t('auto.components.streamDesk.noAgents', 'No agents running.')}
           </span>
         ) : (
           agents.slice(0, 8).map((agent) => <AgentRow key={agent.id} agent={agent} now={now} />)
         )}
       </div>
-      <SectionLabel>{translate('auto.components.streamDesk.chatters', 'In chat')}</SectionLabel>
+      <SectionLabel>{t('auto.components.streamDesk.chatters', 'In chat')}</SectionLabel>
       <ul className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto px-3 pb-3 text-[13px]">
         {stats === null ? (
           <li className="text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.streamDesk.signInForStats',
               'Sign in to Twitch in Orca settings to see viewers and who is in chat.'
             )}
           </li>
         ) : chatters === null ? (
           <li className="text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.streamDesk.chattersHidden',
               'Twitch only shares the chatter list with the broadcaster and moderators.'
             )}
           </li>
         ) : chatters.length === 0 ? (
           <li className="text-xs text-muted-foreground">
-            {translate('auto.components.streamDesk.nobodyInChat', 'Nobody is in chat yet.')}
+            {t('auto.components.streamDesk.nobodyInChat', 'Nobody is in chat yet.')}
           </li>
         ) : (
           chatters.map((login) => (

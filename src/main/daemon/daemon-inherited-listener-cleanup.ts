@@ -1,4 +1,6 @@
-import { closeSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
+import { close } from 'node:fs'
+import { readdir, readFile, readlink } from 'node:fs/promises'
+import { promisify } from 'node:util'
 
 // Why: Chromium's --remote-debugging-port listen socket is not close-on-exec, so the
 // daemon spawned from main inherits it and hands it to every PTY child. After main
@@ -7,25 +9,26 @@ const TCP_TABLES = ['/proc/net/tcp', '/proc/net/tcp6']
 const TCP_LISTEN_STATE = '0A'
 
 export type ListenerCleanupFs = {
-  readTable: (path: string) => string
-  listFds: () => string[]
-  readFdLink: (fd: number) => string
-  close: (fd: number) => void
+  readTable: (path: string) => Promise<string>
+  listFds: () => Promise<string[]>
+  readFdLink: (fd: number) => Promise<string>
+  close: (fd: number) => Promise<void>
 }
 
+const closeFd = promisify(close)
 const procFs: ListenerCleanupFs = {
-  readTable: (path) => readFileSync(path, 'utf8'),
-  listFds: () => readdirSync('/proc/self/fd'),
-  readFdLink: (fd) => readlinkSync(`/proc/self/fd/${fd}`),
-  close: (fd) => closeSync(fd)
+  readTable: (path) => readFile(path, 'utf8'),
+  listFds: () => readdir('/proc/self/fd'),
+  readFdLink: (fd) => readlink(`/proc/self/fd/${fd}`),
+  close: (fd) => closeFd(fd)
 }
 
-function listeningSocketInodes(fs: ListenerCleanupFs): Set<string> {
+async function listeningSocketInodes(fs: ListenerCleanupFs): Promise<Set<string>> {
   const inodes = new Set<string>()
   for (const table of TCP_TABLES) {
     let text = ''
     try {
-      text = fs.readTable(table)
+      text = await fs.readTable(table)
     } catch {
       continue
     }
@@ -41,21 +44,21 @@ function listeningSocketInodes(fs: ListenerCleanupFs): Set<string> {
 }
 
 /** Linux only: close TCP listen sockets inherited from the spawner. Returns the closed fds. */
-export function closeInheritedTcpListeners(
+export async function closeInheritedTcpListeners(
   platform: NodeJS.Platform = process.platform,
   fs: ListenerCleanupFs = procFs
-): number[] {
+): Promise<number[]> {
   if (platform !== 'linux') {
     return []
   }
-  const listening = listeningSocketInodes(fs)
+  const listening = await listeningSocketInodes(fs)
   if (listening.size === 0) {
     return []
   }
   const closed: number[] = []
   let fds: string[] = []
   try {
-    fds = fs.listFds()
+    fds = await fs.listFds()
   } catch {
     return []
   }
@@ -65,9 +68,9 @@ export function closeInheritedTcpListeners(
       continue
     }
     try {
-      const inode = /^socket:\[(\d+)\]$/.exec(fs.readFdLink(fd))?.[1]
+      const inode = /^socket:\[(\d+)\]$/.exec(await fs.readFdLink(fd))?.[1]
       if (inode && listening.has(inode)) {
-        fs.close(fd)
+        await fs.close(fd)
         closed.push(fd)
       }
     } catch {

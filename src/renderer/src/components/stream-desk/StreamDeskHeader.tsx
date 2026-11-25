@@ -1,6 +1,6 @@
 import React from 'react'
 import { Badge } from '@/components/ui/badge'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { StreamPrivacyButton } from '../right-sidebar/StreamPrivacyButton'
 import type { TwitchStreamStats } from '../../../../shared/twitch-chat-types'
 import { formatElapsed } from './stream-desk-format'
@@ -14,18 +14,19 @@ export function StreamDeskHeader({
   channel: string
   now: number
 }): React.JSX.Element {
+  const t = useTranslate()
   const live = stats?.live === true
   return (
     <header className="flex shrink-0 items-center gap-3 border-b border-border bg-card px-4 py-2.5">
       <Badge variant={live ? 'destructive' : 'secondary'}>
         {live
-          ? translate('auto.components.streamDesk.live', 'LIVE')
-          : translate('auto.components.streamDesk.offline', 'OFFLINE')}
+          ? t('auto.components.streamDesk.live', 'LIVE')
+          : t('auto.components.streamDesk.offline', 'OFFLINE')}
       </Badge>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="truncate text-base font-semibold">
-            {channel || translate('auto.components.streamDesk.noChannel', 'No channel set')}
+            {channel || t('auto.components.streamDesk.noChannel', 'No channel set')}
           </span>
           {live && stats.startedAt ? (
             <span className="shrink-0 text-xs tabular-nums text-muted-foreground">

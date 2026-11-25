@@ -10,6 +10,7 @@ import {
   type StreamOverlayStatus
 } from '../../../../../shared/stream-overlay'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { Button } from '../../ui/button'
 import { Label } from '../../ui/label'
@@ -69,11 +70,12 @@ export function StreamOverlayExperimentalSetting({
   settings,
   updateSettings
 }: StreamOverlayExperimentalSettingProps): React.JSX.Element | null {
+  const t = useTranslate()
   const enabled = settings.experimentalStreamOverlay === true
   const status = useStreamOverlayStatus(enabled)
   const port = normalizeStreamOverlayPort(settings.streamOverlayPort)
   const token = settings.streamOverlayToken ?? ''
-  const title = translate('auto.components.settings.streamOverlay.title', 'OBS overlays')
+  const title = t('auto.components.settings.streamOverlay.title', 'OBS overlays')
 
   // Why: the overlay server runs in the desktop app; a browser client has nothing to configure.
   if (isWebClientLocation()) {
@@ -83,10 +85,10 @@ export function StreamOverlayExperimentalSetting({
   const copyUrl = async (page: StreamOverlayPage): Promise<void> => {
     try {
       await window.api.ui.writeClipboardText(buildStreamOverlayUrl(port, token, page))
-      toast.success(translate('auto.components.settings.streamOverlay.copied', 'Link copied.'))
+      toast.success(t('auto.components.settings.streamOverlay.copied', 'Link copied.'))
     } catch {
       toast.error(
-        translate('auto.components.settings.streamOverlay.copyFailed', 'Could not copy the link.')
+        t('auto.components.settings.streamOverlay.copyFailed', 'Could not copy the link.')
       )
     }
   }
@@ -94,16 +96,16 @@ export function StreamOverlayExperimentalSetting({
   const overlays: { page: StreamOverlayPage; label: string; hint: string }[] = [
     {
       page: 'chat',
-      label: translate('auto.components.settings.streamOverlay.chatLabel', 'Chat'),
-      hint: translate(
+      label: t('auto.components.settings.streamOverlay.chatLabel', 'Chat'),
+      hint: t(
         'auto.components.settings.streamOverlay.chatHint',
         'Twitch chat from the Twitch chat setting. Suggested size 400×600.'
       )
     },
     {
       page: 'agents',
-      label: translate('auto.components.settings.streamOverlay.agentsLabel', 'Agent status'),
-      hint: translate(
+      label: t('auto.components.settings.streamOverlay.agentsLabel', 'Agent status'),
+      hint: t(
         'auto.components.settings.streamOverlay.agentsHint',
         'Which agents are working or need input. Never shows prompts or file paths.'
       )
@@ -113,7 +115,7 @@ export function StreamOverlayExperimentalSetting({
   return (
     <SearchableSetting
       title={title}
-      description={translate(
+      description={t(
         'auto.components.settings.streamOverlay.description',
         'Browser-source overlays for OBS: Twitch chat and live agent status.'
       )}
@@ -125,7 +127,7 @@ export function StreamOverlayExperimentalSetting({
         <div className="min-w-0 shrink space-y-0.5">
           <Label>{title}</Label>
           <p className="text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.settings.streamOverlay.copy',
               'Serves transparent overlay pages from this computer. In OBS, add a Browser source and paste a link below.'
             )}
@@ -133,7 +135,7 @@ export function StreamOverlayExperimentalSetting({
         </div>
         <Switch
           checked={enabled}
-          aria-label={translate(
+          aria-label={t(
             'auto.components.settings.streamOverlay.toggleLabel',
             'Toggle OBS overlays'
           )}
@@ -165,19 +167,19 @@ export function StreamOverlayExperimentalSetting({
                 disabled={!token}
                 onClick={() => void copyUrl(overlay.page)}
               >
-                {translate('auto.components.settings.streamOverlay.copyLink', 'Copy link')}
+                {t('auto.components.settings.streamOverlay.copyLink', 'Copy link')}
               </Button>
             </div>
           ))}
           <p className="text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.settings.streamOverlay.params',
               'Optional: add &max=8 to limit how many rows show, or &fade=30 to fade chat messages after 30 seconds.'
             )}
           </p>
           <NumberField
-            label={translate('auto.components.settings.streamOverlay.portLabel', 'Port')}
-            description={translate(
+            label={t('auto.components.settings.streamOverlay.portLabel', 'Port')}
+            description={t(
               'auto.components.settings.streamOverlay.portDescription',
               'Change this if another app already uses the port. Update your OBS sources after changing it.'
             )}
@@ -190,7 +192,7 @@ export function StreamOverlayExperimentalSetting({
           />
           <div className="flex items-start justify-between gap-4">
             <p className="min-w-0 shrink text-xs text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.settings.streamOverlay.resetHint',
                 'If a link leaks, make a new one. Existing OBS sources stop working until you paste the new link.'
               )}
@@ -200,16 +202,16 @@ export function StreamOverlayExperimentalSetting({
               size="xs"
               onClick={() => updateSettings({ streamOverlayToken: '' })}
             >
-              {translate('auto.components.settings.streamOverlay.resetLink', 'New links')}
+              {t('auto.components.settings.streamOverlay.resetLink', 'New links')}
             </Button>
           </div>
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 shrink space-y-0.5">
               <Label>
-                {translate('auto.components.settings.streamOverlay.streamModeLabel', 'Stream mode')}
+                {t('auto.components.settings.streamOverlay.streamModeLabel', 'Stream mode')}
               </Label>
               <p className="text-xs text-muted-foreground">
-                {translate(
+                {t(
                   'auto.components.settings.streamOverlay.streamModeCopy',
                   'Go live (in the Twitch Chat tab) opens a chat window on your second screen and runs the stream-start script in the scripts folder; End stream runs stream-stop. Use the scripts to launch OBS or arrange windows.'
                 )}
@@ -220,10 +222,7 @@ export function StreamOverlayExperimentalSetting({
               size="xs"
               onClick={() => void window.api.streamMode.openHooksFolder()}
             >
-              {translate(
-                'auto.components.settings.streamOverlay.openScripts',
-                'Open scripts folder'
-              )}
+              {t('auto.components.settings.streamOverlay.openScripts', 'Open scripts folder')}
             </Button>
           </div>
         </div>

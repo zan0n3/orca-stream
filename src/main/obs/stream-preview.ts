@@ -4,6 +4,7 @@ import {
   type StreamPreviewState
 } from '../../shared/stream-preview'
 import type { ObsSession, ObsSessionOptions } from './obs-websocket-session'
+import { payloadString } from '../../shared/stream-payload-fields'
 
 // Why 15 fps: a 960px screenshot takes OBS under 10 ms; the old 250 ms pause made the preview stutter.
 const FRAME_MS = 66
@@ -186,10 +187,8 @@ export class StreamPreview {
       session.request('GetStats')
     ])
     const scenes = (Array.isArray(list.scenes) ? list.scenes : [])
-      .map((entry: unknown) =>
-        typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'sceneName') : null
-      )
-      .filter((name): name is string => typeof name === 'string')
+      .map((entry: unknown) => payloadString(entry, 'sceneName'))
+      .filter((name): name is string => name !== null)
       // Why reverse: OBS lists scenes bottom-up; the UI shows them in the dock's top-down order.
       .toReversed()
     const streaming = stream.outputActive === true

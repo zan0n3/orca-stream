@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import type { TwitchChatMessage, TwitchChatSnapshot } from '../../shared/twitch-chat-types'
-import { writeFileAtomically } from '../filesystem/atomic-file-publication'
+import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic-file-write'
 
 // Why: a restart mid-stream should bring back recent chat, but day-old lines would mislead.
 const MAX_AGE_MS = 12 * 60 * 60_000
@@ -34,12 +34,12 @@ export class TwitchChatHistoryStore {
   ) {}
 
   /** Saved messages for `channel`, or none when the file is missing, stale or for another channel. */
-  load(channel: string | null): TwitchChatMessage[] {
+  async load(channel: string | null): Promise<TwitchChatMessage[]> {
     if (!channel) {
       return []
     }
     try {
-      const saved = historySchema.safeParse(JSON.parse(readFileSync(this.filePath, 'utf-8'))).data
+      const saved = historySchema.safeParse(JSON.parse(await readFile(this.filePath, 'utf-8'))).data
       return saved && saved.channel === channel && this.now() - saved.savedAt < MAX_AGE_MS
         ? saved.messages
         : []
@@ -54,11 +54,11 @@ export class TwitchChatHistoryStore {
       return
     }
     this.pending = snapshot
-    this.timer ??= setTimeout(() => this.flush(), SAVE_DELAY_MS)
+    this.timer ??= setTimeout(() => void this.flush(), SAVE_DELAY_MS)
     this.timer.unref?.()
   }
 
-  flush(): void {
+  async flush(): Promise<void> {
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = null
@@ -69,7 +69,7 @@ export class TwitchChatHistoryStore {
       return
     }
     try {
-      writeFileAtomically(
+      await writePluginFileAtomically(
         this.filePath,
         JSON.stringify({
           channel: snapshot.channel,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ObsSession } from './obs-websocket-session'
 import { SUNO_OBS_INPUT, SunoStreamPlayer } from './suno-stream-player'
 import type { MusicPlayerControl } from './spotify-player-control'
+import { payloadField } from '../../shared/stream-payload-fields'
 
 function fakeObs(options: {
   mediaStates: string[]
@@ -234,7 +235,7 @@ describe('SunoStreamPlayer', () => {
     expect(
       calls
         .filter(([type]) => type === 'SetInputSettings')
-        .map(([, data]) => Reflect.get(Object(data?.inputSettings), 'local_file'))
+        .map(([, data]) => payloadField(data?.inputSettings, 'local_file'))
     ).toEqual(['/music/Suno/a.mp3', '', '/music/Suno/b.mp3'])
 
     mediaStates.push('OBS_MEDIA_STATE_ENDED')

@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { SunoSongDraft } from '../../../../shared/suno-music'
 import { sunoErrorMessage } from './use-suno-music'
+import { isPayloadRecord, payloadString } from '../../../../shared/stream-payload-fields'
 
 const DRAFT_STORAGE_KEY = 'orca.suno.songDraft'
 
@@ -16,13 +18,9 @@ type StoredDraft = { idea: string; draft: SunoSongDraft | null }
 function loadStoredDraft(): StoredDraft {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) ?? 'null')
-    if (typeof raw === 'object' && raw !== null) {
-      const idea: unknown = Reflect.get(raw, 'idea')
-      const draft: unknown = Reflect.get(raw, 'draft')
-      const text = (key: string): string => {
-        const value: unknown = typeof draft === 'object' && draft ? Reflect.get(draft, key) : ''
-        return typeof value === 'string' ? value : ''
-      }
+    if (isPayloadRecord(raw)) {
+      const idea = raw.idea
+      const text = (key: string): string => payloadString(raw.draft, key) ?? ''
       return {
         idea: typeof idea === 'string' ? idea : '',
         // Why style too: an instrumental draft has no lyrics.
@@ -57,6 +55,20 @@ function copy(text: string, what: string): void {
 }
 
 /** Song idea → lyrics and style via the local Claude CLI, editable and ready to paste into Suno. */
+
+type SunoDraftRequest = Parameters<typeof window.api.sunoMusic.writeLyrics>[0]
+
+async function requestSunoDraft(
+  request: SunoDraftRequest
+): Promise<Awaited<ReturnType<typeof window.api.sunoMusic.writeLyrics>> | null> {
+  try {
+    return await window.api.sunoMusic.writeLyrics(request)
+  } catch (error) {
+    toast.error(sunoErrorMessage(error))
+    return null
+  }
+}
+
 export function SunoSongWriter({
   creating,
   onCreate
@@ -64,6 +76,7 @@ export function SunoSongWriter({
   creating: boolean
   onCreate: (draft: SunoSongDraft) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const [stored] = useState(loadStoredDraft)
   const [idea, setIdea] = useState(stored.idea)
   const [draft, setDraftState] = useState<SunoSongDraft | null>(stored.draft)
@@ -79,19 +92,16 @@ export function SunoSongWriter({
     // Why: a revision keeps the draft's kind; an instrumental draft is one without lyrics.
     const instrumental = revise && draft ? !draft.lyrics.trim() : instrumentalRequest
     setWriting(instrumental ? 'instrumental' : 'lyrics')
-    try {
-      const next = await window.api.sunoMusic.writeLyrics(
-        revise && draft ? { idea, previous: draft, feedback, instrumental } : { idea, instrumental }
-      )
+    const next = await requestSunoDraft(
+      revise && draft ? { idea, previous: draft, feedback, instrumental } : { idea, instrumental }
+    )
+    if (next) {
       setDraft(next)
       if (revise) {
         setFeedback('')
       }
-    } catch (error) {
-      toast.error(sunoErrorMessage(error))
-    } finally {
-      setWriting(null)
     }
+    setWriting(null)
   }
 
   const reset = (): void => {
@@ -111,10 +121,10 @@ export function SunoSongWriter({
       <div className="space-y-2">
         <div className="space-y-1">
           <Label htmlFor="suno-idea">
-            {translate('auto.components.right.sidebar.SunoPanel.ideaLabel', 'Song idea')}
+            {t('auto.components.right.sidebar.SunoPanel.ideaLabel', 'Song idea')}
           </Label>
           <p className="text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.right.sidebar.SunoPanel.ideaHint',
               'Describe the vibe, topic and genre. AI drafts the lyrics and Suno style.'
             )}
@@ -124,7 +134,7 @@ export function SunoSongWriter({
           id="suno-idea"
           rows={3}
           value={idea}
-          placeholder={translate(
+          placeholder={t(
             'auto.components.right.sidebar.SunoPanel.ideaPlaceholder',
             'A lo-fi hype track about shipping code at 2am with an orca mascot'
           )}
@@ -141,10 +151,10 @@ export function SunoSongWriter({
           >
             {writing === 'lyrics' ? <Loader2 className="animate-spin" /> : <Sparkles />}
             {writing === 'lyrics'
-              ? translate('auto.components.right.sidebar.SunoPanel.writing', 'Writing lyrics…')
+              ? t('auto.components.right.sidebar.SunoPanel.writing', 'Writing lyrics…')
               : draft
-                ? translate('auto.components.right.sidebar.SunoPanel.rewrite', 'Write new lyrics')
-                : translate('auto.components.right.sidebar.SunoPanel.write', 'Write lyrics')}
+                ? t('auto.components.right.sidebar.SunoPanel.rewrite', 'Write new lyrics')
+                : t('auto.components.right.sidebar.SunoPanel.write', 'Write lyrics')}
           </Button>
           <Button
             variant="outline"
@@ -154,11 +164,8 @@ export function SunoSongWriter({
           >
             {writing === 'instrumental' ? <Loader2 className="animate-spin" /> : <Piano />}
             {writing === 'instrumental'
-              ? translate(
-                  'auto.components.right.sidebar.SunoPanel.writingInstrumental',
-                  'Writing style…'
-                )
-              : translate('auto.components.right.sidebar.SunoPanel.instrumental', 'Instrumental')}
+              ? t('auto.components.right.sidebar.SunoPanel.writingInstrumental', 'Writing style…')
+              : t('auto.components.right.sidebar.SunoPanel.instrumental', 'Instrumental')}
           </Button>
           <Button
             variant="ghost"
@@ -167,7 +174,7 @@ export function SunoSongWriter({
             onClick={reset}
           >
             <RotateCcw />
-            {translate('auto.components.right.sidebar.SunoPanel.reset', 'Reset')}
+            {t('auto.components.right.sidebar.SunoPanel.reset', 'Reset')}
           </Button>
         </div>
       </div>
@@ -176,7 +183,7 @@ export function SunoSongWriter({
         <div className="space-y-3 rounded-md border border-border p-3">
           <div className="space-y-1">
             <Label htmlFor="suno-title">
-              {translate('auto.components.right.sidebar.SunoPanel.title', 'Title')}
+              {t('auto.components.right.sidebar.SunoPanel.title', 'Title')}
             </Label>
             <Input
               id="suno-title"
@@ -186,7 +193,7 @@ export function SunoSongWriter({
           </div>
           <div className="space-y-1">
             <Label htmlFor="suno-style">
-              {translate('auto.components.right.sidebar.SunoPanel.style', 'Style of music')}
+              {t('auto.components.right.sidebar.SunoPanel.style', 'Style of music')}
             </Label>
             <Textarea
               id="suno-style"
@@ -198,7 +205,7 @@ export function SunoSongWriter({
           {draft.lyrics.trim() ? (
             <div className="space-y-1">
               <Label htmlFor="suno-lyrics">
-                {translate('auto.components.right.sidebar.SunoPanel.lyrics', 'Lyrics')}
+                {t('auto.components.right.sidebar.SunoPanel.lyrics', 'Lyrics')}
               </Label>
               <Textarea
                 id="suno-lyrics"
@@ -210,7 +217,7 @@ export function SunoSongWriter({
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.right.sidebar.SunoPanel.instrumentalNote',
                 'Instrumental: no lyrics, so Suno makes music only.'
               )}
@@ -222,14 +229,11 @@ export function SunoSongWriter({
                 variant="outline"
                 size="xs"
                 onClick={() =>
-                  copy(
-                    draft.lyrics,
-                    translate('auto.components.right.sidebar.SunoPanel.lyrics', 'Lyrics')
-                  )
+                  copy(draft.lyrics, t('auto.components.right.sidebar.SunoPanel.lyrics', 'Lyrics'))
                 }
               >
                 <Copy />
-                {translate('auto.components.right.sidebar.SunoPanel.copyLyrics', 'Copy lyrics')}
+                {t('auto.components.right.sidebar.SunoPanel.copyLyrics', 'Copy lyrics')}
               </Button>
             ) : null}
             <Button
@@ -238,12 +242,12 @@ export function SunoSongWriter({
               onClick={() =>
                 copy(
                   draft.style,
-                  translate('auto.components.right.sidebar.SunoPanel.style', 'Style of music')
+                  t('auto.components.right.sidebar.SunoPanel.style', 'Style of music')
                 )
               }
             >
               <Copy />
-              {translate('auto.components.right.sidebar.SunoPanel.copyStyle', 'Copy style')}
+              {t('auto.components.right.sidebar.SunoPanel.copyStyle', 'Copy style')}
             </Button>
             <Button
               size="xs"
@@ -253,11 +257,11 @@ export function SunoSongWriter({
               onClick={() => onCreate(draft)}
             >
               {creating ? <Loader2 className="animate-spin" /> : <Music />}
-              {translate('auto.components.right.sidebar.SunoPanel.createOnSuno', 'Create on Suno')}
+              {t('auto.components.right.sidebar.SunoPanel.createOnSuno', 'Create on Suno')}
             </Button>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.right.sidebar.SunoPanel.createHint',
               'Create on Suno fills Suno’s form in your Orca browser tab and makes two takes (uses Suno credits). Solve any captcha there.'
             )}
@@ -274,11 +278,11 @@ export function SunoSongWriter({
             <Input
               value={feedback}
               disabled={writing !== null}
-              aria-label={translate(
+              aria-label={t(
                 'auto.components.right.sidebar.SunoPanel.feedbackLabel',
                 'What to change'
               )}
-              placeholder={translate(
+              placeholder={t(
                 'auto.components.right.sidebar.SunoPanel.feedbackPlaceholder',
                 'Change something… e.g. punchier chorus'
               )}
@@ -291,7 +295,7 @@ export function SunoSongWriter({
               disabled={writing !== null || !feedback.trim()}
             >
               <Wand2 />
-              {translate('auto.components.right.sidebar.SunoPanel.revise', 'Revise')}
+              {t('auto.components.right.sidebar.SunoPanel.revise', 'Revise')}
             </Button>
           </form>
         </div>

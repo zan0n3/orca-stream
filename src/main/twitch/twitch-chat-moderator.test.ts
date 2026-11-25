@@ -6,11 +6,12 @@ import { TwitchChatSender, type StoredTwitchAuth } from './twitch-chat-sender'
 type Call = { method: string; url: URL; body: unknown }
 type Route = (call: Call) => { status: number; body?: unknown }
 
+const NOW = 1_700_000_000_000
 const signedIn: StoredTwitchAuth = {
   clientId: 'client123',
   accessToken: 'access-1',
   refreshToken: 'refresh-1',
-  expiresAt: Date.now() + 3_600_000,
+  expiresAt: NOW + 3_600_000,
   login: 'streamer',
   userId: '42'
 }
@@ -37,7 +38,8 @@ async function setup(route: Route, auth: StoredTwitchAuth | null = signedIn) {
     store: { read: async () => auth, save: async () => {}, clear: async () => {} },
     getClientId: () => 'client123',
     getChannel: () => 'streamer',
-    onChange: () => {}
+    onChange: () => {},
+    now: () => NOW
   })
   await sender.whenLoaded()
   return { moderator: new TwitchChatModerator(fetch, sender), calls }

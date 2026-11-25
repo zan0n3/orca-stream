@@ -1,5 +1,6 @@
 import type { StreamPrivacyState } from '../../shared/stream-privacy'
 import type { ObsSession } from './obs-websocket-session'
+import { payloadField, payloadString } from '../../shared/stream-payload-fields'
 
 // Why two scale filters: OBS has no built-in blur; shrinking then stretching back blurs without
 // moving the source, which a single scale filter would do on items without a bounding box.
@@ -26,19 +27,11 @@ type StreamPrivacyBlurOptions = {
   onChange: (state: StreamPrivacyState) => void
 }
 
-function stringField(value: unknown, key: string): string | null {
-  if (typeof value !== 'object' || value === null || !(key in value)) {
-    return null
-  }
-  const field: unknown = Reflect.get(value, key)
-  return typeof field === 'string' ? field : null
-}
-
 function screenCaptureInputs(response: Record<string, unknown>): string[] {
   const inputs = Array.isArray(response.inputs) ? response.inputs : []
   return inputs.flatMap((input: unknown) => {
-    const name = stringField(input, 'inputName')
-    const kind = stringField(input, 'unversionedInputKind') ?? stringField(input, 'inputKind')
+    const name = payloadString(input, 'inputName')
+    const kind = payloadString(input, 'unversionedInputKind') ?? payloadString(input, 'inputKind')
     return name && kind && SCREEN_CAPTURE_KINDS.has(kind) ? [name] : []
   })
 }
@@ -73,7 +66,7 @@ export class StreamPrivacyBlur {
       if (sources.length === 0) {
         throw new Error('OBS has no screen or window capture source to blur.')
       }
-      const scene = stringField(await session.request('GetCurrentProgramScene'), 'sceneName')
+      const scene = payloadString(await session.request('GetCurrentProgramScene'), 'sceneName')
       const canvas = await session.request('GetVideoSettings')
       for (const source of sources) {
         await this.ensureFilters(session, source)
@@ -107,7 +100,7 @@ export class StreamPrivacyBlur {
   private async ensureFilters(session: ObsSession, source: string): Promise<void> {
     const response = await session.request('GetSourceFilterList', { sourceName: source })
     const filters = Array.isArray(response.filters) ? response.filters : []
-    const existing = new Set(filters.map((filter: unknown) => stringField(filter, 'filterName')))
+    const existing = new Set(filters.map((filter: unknown) => payloadString(filter, 'filterName')))
     // Why area then bilinear: averaging on the way down is what makes it a blur, not sparkly pixels.
     const wanted: [string, string, string][] = [
       [BLUR_DOWN_FILTER, BLUR_RESOLUTION, 'area'],
@@ -143,10 +136,10 @@ export class StreamPrivacyBlur {
     if (scene) {
       const items = await session.request('GetSceneItemList', { sceneName: scene })
       const list = Array.isArray(items.sceneItems) ? items.sceneItems : []
-      const item = list.find((entry: unknown) => stringField(entry, 'sourceName') === source)
-      const transform: unknown = item ? Reflect.get(item, 'sceneItemTransform') : null
-      const sourceWidth = transform ? Number(Reflect.get(transform, 'sourceWidth')) : 0
-      const sourceHeight = transform ? Number(Reflect.get(transform, 'sourceHeight')) : 0
+      const item = list.find((entry: unknown) => payloadString(entry, 'sourceName') === source)
+      const transform = payloadField(item, 'sceneItemTransform')
+      const sourceWidth = Number(payloadField(transform, 'sourceWidth') ?? 0)
+      const sourceHeight = Number(payloadField(transform, 'sourceHeight') ?? 0)
       if (
         sourceWidth > 0 &&
         sourceHeight > 0 &&

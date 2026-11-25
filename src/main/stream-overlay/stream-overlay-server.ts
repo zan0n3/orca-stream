@@ -97,9 +97,16 @@ export class StreamOverlayServer {
         resolve()
       })
     })
-    if (this.server === server && !this.keepaliveTimer) {
+  }
+
+  // Why only with clients: the keepalive stops idle proxies/OBS from dropping an open event stream.
+  private syncKeepalive(): void {
+    if (this.clients.size > 0 && !this.keepaliveTimer) {
       this.keepaliveTimer = setInterval(() => this.writeAll(': keepalive\n\n'), KEEPALIVE_MS)
       this.keepaliveTimer.unref?.()
+    } else if (this.clients.size === 0 && this.keepaliveTimer) {
+      clearInterval(this.keepaliveTimer)
+      this.keepaliveTimer = null
     }
   }
 
@@ -238,7 +245,11 @@ export class StreamOverlayServer {
     })
     response.write('retry: 2000\n\n')
     this.clients.add(response)
-    response.on('close', () => this.clients.delete(response))
+    this.syncKeepalive()
+    response.on('close', () => {
+      this.clients.delete(response)
+      this.syncKeepalive()
+    })
     response.write(`event: chat\ndata: ${JSON.stringify(this.options.getChat())}\n\n`)
     response.write(`event: agents\ndata: ${JSON.stringify(this.options.getAgents())}\n\n`)
     response.write(`event: stats\ndata: ${JSON.stringify(this.options.getStats())}\n\n`)

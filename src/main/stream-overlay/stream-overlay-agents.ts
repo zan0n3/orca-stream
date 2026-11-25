@@ -13,6 +13,18 @@ const STATE_ORDER: Record<AgentStatusState, number> = {
   done: 3
 }
 
+/** When the next lingering "done" row drops off, or null when none linger. */
+export function nextStreamOverlayAgentExpiry(
+  rows: readonly AgentStatusIpcPayload[],
+  now: number
+): number | null {
+  const expiries = rows
+    .filter((row) => row.state === 'done')
+    .map((row) => row.stateStartedAt + STREAM_OVERLAY_DONE_LINGER_MS)
+    .filter((expiry) => expiry > now)
+  return expiries.length > 0 ? Math.min(...expiries) : null
+}
+
 /** Stream-safe projection: no prompts, tool inputs, paths, or worktree names reach the overlay. */
 export function projectStreamOverlayAgents(
   rows: readonly AgentStatusIpcPayload[],

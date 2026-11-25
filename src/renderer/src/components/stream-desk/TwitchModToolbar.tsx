@@ -17,19 +17,14 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { Toggle } from '@/components/ui/toggle'
-import { translate } from '@/i18n/i18n'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { formatShortDuration } from './stream-desk-format'
 import type { TwitchChatModes } from '../../../../shared/twitch-chat-moderation'
 import { useTwitchMod, type TwitchModContextValue } from './twitch-mod-context'
 
 const OFF = 'off'
 const SLOW_SECONDS = [3, 10, 30, 60, 120]
-const FOLLOWER_MINUTES: { minutes: number; label: string }[] = [
-  { minutes: 0, label: 'any' },
-  { minutes: 10, label: '10m' },
-  { minutes: 60, label: '1h' },
-  { minutes: 1440, label: '1d' },
-  { minutes: 10_080, label: '1w' }
-]
+const FOLLOWER_MINUTES = [0, 10, 60, 1440, 10_080]
 
 function ModeSelect({
   label,
@@ -44,6 +39,7 @@ function ModeSelect({
   disabled: boolean
   onChange: (value: number | null) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const current = value === null ? OFF : String(value)
   // Why: Twitch may hold a wait time set elsewhere that this list does not offer; still show it.
   const all = options.some((option) => String(option.value) === current)
@@ -60,7 +56,7 @@ function ModeSelect({
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={OFF}>
-          {label}: {translate('auto.components.streamDesk.mod.off', 'off')}
+          {label}: {t('auto.components.streamDesk.mod.off', 'off')}
         </SelectItem>
         {all.map((option) => (
           <SelectItem key={option.value} value={String(option.value)}>
@@ -81,15 +77,16 @@ function ClearChatDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>
-            {translate('auto.components.streamDesk.mod.clearTitle', 'Clear chat for everyone?')}
+            {t('auto.components.streamDesk.mod.clearTitle', 'Clear chat for everyone?')}
           </DialogTitle>
           <DialogDescription>
-            {translate(
+            {t(
               'auto.components.streamDesk.mod.clearDescription',
               'Twitch removes every message now in chat for all viewers.'
             )}
@@ -97,7 +94,7 @@ function ClearChatDialog({
         </DialogHeader>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {translate('auto.components.streamDesk.mod.cancel', 'Cancel')}
+            {t('auto.components.streamDesk.mod.cancel', 'Cancel')}
           </Button>
           <Button
             variant="destructive"
@@ -108,7 +105,7 @@ function ClearChatDialog({
               }
             }}
           >
-            {translate('auto.components.streamDesk.mod.clear', 'Clear chat')}
+            {t('auto.components.streamDesk.mod.clear', 'Clear chat')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -118,6 +115,8 @@ function ClearChatDialog({
 
 /** Chat mode, shield mode, blocked terms and clear chat controls above the stream desk chat. */
 export function TwitchModToolbar(): React.JSX.Element | null {
+  const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const mod = useTwitchMod()
   const [confirmClear, setConfirmClear] = useState(false)
   if (!mod) {
@@ -145,31 +144,31 @@ export function TwitchModToolbar(): React.JSX.Element | null {
     <div className="flex shrink-0 flex-col gap-1.5 border-b border-border px-3 py-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <ModeSelect
-          label={translate('auto.components.streamDesk.mod.slow', 'Slow')}
+          label={t('auto.components.streamDesk.mod.slow', 'Slow')}
           value={modes?.slowModeSeconds ?? null}
-          options={SLOW_SECONDS.map((seconds) => ({ value: seconds, label: `${seconds}s` }))}
+          options={SLOW_SECONDS.map((seconds) => ({
+            value: seconds,
+            label: formatShortDuration(seconds, intlLocale)
+          }))}
           disabled={!modes || mod.busy}
           onChange={(slowModeSeconds) => setModes({ slowModeSeconds })}
         />
         <ModeSelect
-          label={translate('auto.components.streamDesk.mod.followers', 'Followers')}
+          label={t('auto.components.streamDesk.mod.followers', 'Followers')}
           value={modes?.followerModeMinutes ?? null}
-          options={FOLLOWER_MINUTES.map(({ minutes, label }) => ({ value: minutes, label }))}
+          options={FOLLOWER_MINUTES.map((minutes) => ({
+            value: minutes,
+            label:
+              minutes === 0
+                ? t('auto.components.streamDesk.mod.anyFollower', 'any')
+                : formatShortDuration(minutes * 60, intlLocale)
+          }))}
           disabled={!modes || mod.busy}
           onChange={(followerModeMinutes) => setModes({ followerModeMinutes })}
         />
-        {modeToggle(
-          'emoteMode',
-          translate('auto.components.streamDesk.mod.emoteOnly', 'Emote only')
-        )}
-        {modeToggle(
-          'subscriberMode',
-          translate('auto.components.streamDesk.mod.subsOnly', 'Subs only')
-        )}
-        {modeToggle(
-          'uniqueChatMode',
-          translate('auto.components.streamDesk.mod.unique', 'Unique chat')
-        )}
+        {modeToggle('emoteMode', t('auto.components.streamDesk.mod.emoteOnly', 'Emote only'))}
+        {modeToggle('subscriberMode', t('auto.components.streamDesk.mod.subsOnly', 'Subs only'))}
+        {modeToggle('uniqueChatMode', t('auto.components.streamDesk.mod.unique', 'Unique chat'))}
         <Toggle
           variant="outline"
           size="sm"
@@ -179,28 +178,24 @@ export function TwitchModToolbar(): React.JSX.Element | null {
         >
           <ShieldAlert className={shield ? 'text-destructive' : undefined} />
           {shield
-            ? translate('auto.components.streamDesk.mod.shieldOn', 'Shield mode on')
-            : translate('auto.components.streamDesk.mod.shield', 'Shield mode')}
+            ? t('auto.components.streamDesk.mod.shieldOn', 'Shield mode on')
+            : t('auto.components.streamDesk.mod.shield', 'Shield mode')}
         </Toggle>
         <span className="flex-1" />
         <Button variant="outline" size="sm" onClick={() => mod.openBlockedTerms()}>
           {terms
-            ? translate(
-                'auto.components.streamDesk.mod.blockedTermsCount',
-                'Blocked terms ({{count}})',
-                {
-                  count: terms.length
-                }
-              )
-            : translate('auto.components.streamDesk.mod.blockedTerms', 'Blocked terms')}
+            ? t('auto.components.streamDesk.mod.blockedTermsCount', 'Blocked terms ({{count}})', {
+                count: terms.length
+              })
+            : t('auto.components.streamDesk.mod.blockedTerms', 'Blocked terms')}
         </Button>
         <Button variant="outline" size="sm" onClick={() => setConfirmClear(true)}>
-          {translate('auto.components.streamDesk.mod.clear', 'Clear chat')}
+          {t('auto.components.streamDesk.mod.clear', 'Clear chat')}
         </Button>
       </div>
       {mod.state?.needsReauth ? (
         <p className="text-xs text-destructive">
-          {translate(
+          {t(
             'auto.components.streamDesk.mod.needsReauth',
             'Some mod tools need new Twitch permissions. Sign out of Twitch in Orca settings and sign in again.'
           )}

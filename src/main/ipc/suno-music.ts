@@ -21,6 +21,7 @@ import {
 } from '../suno/suno-library'
 import { writeSunoLyrics } from '../suno/suno-lyrics-writer'
 import { SunoWebDriver } from '../suno/suno-web-driver'
+import { isPayloadRecord, payloadField, payloadString } from '../../shared/stream-payload-fields'
 
 // Why an env override: the stream launcher keeps stream media beside the checkout (git-ignored).
 export function getSunoMusicDirectory(): string {
@@ -39,23 +40,16 @@ function broadcast(channel: string, payload: SunoStreamState | SunoCreateJob): v
 }
 
 function lyricsRequest(value: unknown): SunoLyricsRequest {
-  const field = (source: unknown, key: string): string => {
-    const raw: unknown =
-      typeof source === 'object' && source !== null ? Reflect.get(source, key) : ''
-    return typeof raw === 'string' ? raw : ''
-  }
-  const previousRaw: unknown =
-    typeof value === 'object' && value !== null ? Reflect.get(value, 'previous') : undefined
-  const previous: SunoSongDraft | undefined =
-    typeof previousRaw === 'object' && previousRaw !== null
-      ? {
-          title: field(previousRaw, 'title'),
-          style: field(previousRaw, 'style'),
-          lyrics: field(previousRaw, 'lyrics')
-        }
-      : undefined
-  const instrumental =
-    typeof value === 'object' && value !== null && Reflect.get(value, 'instrumental') === true
+  const field = (source: unknown, key: string): string => payloadString(source, key) ?? ''
+  const previousRaw = payloadField(value, 'previous')
+  const previous: SunoSongDraft | undefined = isPayloadRecord(previousRaw)
+    ? {
+        title: field(previousRaw, 'title'),
+        style: field(previousRaw, 'style'),
+        lyrics: field(previousRaw, 'lyrics')
+      }
+    : undefined
+  const instrumental = payloadField(value, 'instrumental') === true
   return { idea: field(value, 'idea'), previous, feedback: field(value, 'feedback'), instrumental }
 }
 

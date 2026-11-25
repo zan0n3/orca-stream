@@ -1,3 +1,5 @@
+import { payloadString } from './stream-payload-fields'
+
 /** A song file in the Suno music folder; `fileName` is its id. */
 export type SunoTrack = {
   fileName: string
@@ -99,10 +101,7 @@ export function parseSunoSongDraft(output: string, instrumental = false): SunoSo
   if (typeof value !== 'object' || value === null) {
     return null
   }
-  const field = (key: string): string => {
-    const raw: unknown = Reflect.get(value, key)
-    return typeof raw === 'string' ? raw.trim() : ''
-  }
+  const field = (key: string): string => payloadString(value, key)?.trim() ?? ''
   if (instrumental) {
     const style = field('style')
     return style ? { title: field('title'), style, lyrics: '' } : null

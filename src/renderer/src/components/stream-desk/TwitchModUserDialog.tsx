@@ -18,18 +18,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { translate } from '@/i18n/i18n'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { TwitchChatMessage } from '../../../../shared/twitch-chat-types'
 import { useTwitchChatSnapshot } from '../right-sidebar/use-twitch-chat-snapshot'
 import type { TwitchModContextValue } from './twitch-mod-context'
+import { formatShortDuration } from './stream-desk-format'
 
-const TIMEOUTS: { seconds: number; label: string }[] = [
-  { seconds: 60, label: '1m' },
-  { seconds: 600, label: '10m' },
-  { seconds: 3600, label: '1h' },
-  { seconds: 86_400, label: '24h' },
-  { seconds: 604_800, label: '7d' }
-]
+const TIMEOUT_SECONDS = [60, 600, 3600, 86_400, 604_800]
 
 function SectionLabel({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
@@ -49,6 +44,8 @@ export function TwitchModUserDialog({
   target: { login: string; message?: TwitchChatMessage } | null
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
+  const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const snapshot = useTwitchChatSnapshot()
   const [reason, setReason] = useState('')
   const login = target?.login ?? ''
@@ -76,7 +73,7 @@ export function TwitchModUserDialog({
           <DialogDescription className="break-words">
             {recent.length > 0
               ? recent.join(' · ')
-              : translate(
+              : t(
                   'auto.components.streamDesk.mod.noRecent',
                   'No messages from them in this window.'
                 )}
@@ -85,10 +82,10 @@ export function TwitchModUserDialog({
         <div className="space-y-2">
           <div className="space-y-1">
             <Label htmlFor="twitch-mod-reason">
-              {translate('auto.components.streamDesk.mod.reason', 'Reason')}
+              {t('auto.components.streamDesk.mod.reason', 'Reason')}
             </Label>
             <p className="text-xs text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.streamDesk.mod.reasonHint',
                 'Optional for timeouts and bans; required to warn.'
               )}
@@ -102,11 +99,9 @@ export function TwitchModUserDialog({
           />
         </div>
         <div className="space-y-2">
-          <SectionLabel>
-            {translate('auto.components.streamDesk.mod.timeout', 'Time out')}
-          </SectionLabel>
+          <SectionLabel>{t('auto.components.streamDesk.mod.timeout', 'Time out')}</SectionLabel>
           <div className="flex flex-wrap gap-1.5">
-            {TIMEOUTS.map(({ seconds, label }) => (
+            {TIMEOUT_SECONDS.map((seconds) => (
               <Button
                 key={seconds}
                 variant="outline"
@@ -118,15 +113,13 @@ export function TwitchModUserDialog({
                   )
                 }
               >
-                {label}
+                {formatShortDuration(seconds, intlLocale)}
               </Button>
             ))}
           </div>
         </div>
         <div className="space-y-2">
-          <SectionLabel>
-            {translate('auto.components.streamDesk.mod.actions', 'Actions')}
-          </SectionLabel>
+          <SectionLabel>{t('auto.components.streamDesk.mod.actions', 'Actions')}</SectionLabel>
           <div className="flex flex-wrap gap-1.5">
             {target?.message ? (
               <Button
@@ -140,7 +133,7 @@ export function TwitchModUserDialog({
                   }
                 }}
               >
-                {translate('auto.components.streamDesk.mod.deleteMessage', 'Delete message')}
+                {t('auto.components.streamDesk.mod.deleteMessage', 'Delete message')}
               </Button>
             ) : null}
             <Button
@@ -152,7 +145,7 @@ export function TwitchModUserDialog({
                 void act(() => mod.run({ type: 'warn', login, reason: trimmedReason }))
               }
             >
-              {translate('auto.components.streamDesk.mod.warn', 'Warn')}
+              {t('auto.components.streamDesk.mod.warn', 'Warn')}
             </Button>
             <Button
               variant="outline"
@@ -160,19 +153,19 @@ export function TwitchModUserDialog({
               disabled={mod.busy}
               onClick={() => void mod.run({ type: 'unban', login })}
             >
-              {translate('auto.components.streamDesk.mod.unban', 'Unban')}
+              {t('auto.components.streamDesk.mod.unban', 'Unban')}
             </Button>
             <Button
               variant="outline"
               size="xs"
               onClick={() => mod.openBlockedTerms(target?.message?.text ?? '')}
             >
-              {translate('auto.components.streamDesk.mod.blockTerm', 'Block a term…')}
+              {t('auto.components.streamDesk.mod.blockTerm', 'Block a term…')}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="xs" disabled={mod.busy}>
-                  {translate('auto.components.streamDesk.mod.roles', 'Roles')}
+                  {t('auto.components.streamDesk.mod.roles', 'Roles')}
                   <ChevronDown className="size-3" />
                 </Button>
               </DropdownMenuTrigger>
@@ -180,23 +173,23 @@ export function TwitchModUserDialog({
                 <DropdownMenuItem
                   onSelect={() => void mod.run({ type: 'mod', login, enabled: true })}
                 >
-                  {translate('auto.components.streamDesk.mod.makeMod', 'Make moderator')}
+                  {t('auto.components.streamDesk.mod.makeMod', 'Make moderator')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => void mod.run({ type: 'vip', login, enabled: true })}
                 >
-                  {translate('auto.components.streamDesk.mod.makeVip', 'Make VIP')}
+                  {t('auto.components.streamDesk.mod.makeVip', 'Make VIP')}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() => void mod.run({ type: 'mod', login, enabled: false })}
                 >
-                  {translate('auto.components.streamDesk.mod.removeMod', 'Remove moderator')}
+                  {t('auto.components.streamDesk.mod.removeMod', 'Remove moderator')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => void mod.run({ type: 'vip', login, enabled: false })}
                 >
-                  {translate('auto.components.streamDesk.mod.removeVip', 'Remove VIP')}
+                  {t('auto.components.streamDesk.mod.removeVip', 'Remove VIP')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -208,7 +201,7 @@ export function TwitchModUserDialog({
             disabled={mod.busy}
             onClick={() => void act(() => mod.run({ type: 'ban', login, reason: trimmedReason }))}
           >
-            {translate('auto.components.streamDesk.mod.ban', 'Ban {{login}}', { login })}
+            {t('auto.components.streamDesk.mod.ban', 'Ban {{login}}', { login })}
           </Button>
         </DialogFooter>
       </DialogContent>

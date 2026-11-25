@@ -1245,6 +1245,12 @@
           }
         }
       },
+      "streamDesk": {
+        "mod": {
+          "blockedTermsCount_one": "Blocked terms ({{count}})",
+          "blockedTermsCount_other": "Blocked terms ({{count}})"
+        }
+      },
       "task": {
         "project": {
           "source": {

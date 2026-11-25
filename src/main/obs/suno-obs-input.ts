@@ -1,4 +1,5 @@
 import type { ObsSession } from './obs-websocket-session'
+import { payloadString } from '../../shared/stream-payload-fields'
 
 export const SUNO_OBS_INPUT = 'Orca Suno track'
 const HIDE_COVER_FILTER = 'Hide cover art'
@@ -9,11 +10,7 @@ export function obsList(response: Record<string, unknown>, key: string): unknown
 }
 
 export function obsStringField(value: unknown, key: string): string | null {
-  if (typeof value !== 'object' || value === null || !(key in value)) {
-    return null
-  }
-  const field: unknown = Reflect.get(value, key)
-  return typeof field === 'string' ? field : null
+  return payloadString(value, key)
 }
 
 /** Points the Suno media source at a file, creating it in every scene first; true when it was created. */
