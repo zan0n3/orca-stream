@@ -31390,5 +31390,47 @@
       "title": "The stream desk hit an error.",
       "description": "The stream desk could not finish rendering. Retry to remount it, or reopen it."
     }
+  },
+  "echol": {
+    "data": {
+      "bots": "Bots",
+      "create": "Create channel",
+      "createDescription": "Bring bots into a channel to ask them together.",
+      "createTitle": "New channel",
+      "createdReplyFailed": "Channel created, but its reply setting wasn’t saved.",
+      "creating": "Creating…",
+      "delete": "Delete channel",
+      "deleteConfirm": "Delete channel",
+      "deleteDescription": "Its bots are not deleted.",
+      "deleteTitle": "Delete #{{name}}?",
+      "mute": "Mute this channel",
+      "name": "Name",
+      "nameCharacters": "Use lowercase letters, numbers, hyphens and underscores",
+      "nameEmpty": "Name the channel",
+      "namePlaceholder": "e.g. release-notes",
+      "nameTaken": "A channel with this name already exists",
+      "nameTooLong": "Names can be up to {{count}} characters",
+      "needsLocal": "Pick at least one bot on this computer",
+      "noBots": "No bots yet. Make one from the Bots page first.",
+      "noMatches": "No matches",
+      "optional": "(optional)",
+      "pairedOnly": "Channels can add bots only from paired computers.",
+      "pickBot": "Pick a bot",
+      "pickReplier": "Pick which bot answers",
+      "pickReplierShort": "Pick a bot",
+      "picked": "{{count}} picked",
+      "replies": "Replies",
+      "replyAll": "All bots answer",
+      "replyMentions": "Only @mentioned bots",
+      "replyOne": "One bot answers",
+      "sameComputer": "Bots in a channel must be on the same computer.",
+      "save": "Save",
+      "saving": "Saving…",
+      "settingsTitle": "Channel settings",
+      "star": "Star this channel",
+      "topic": "Topic",
+      "topicPlaceholder": "What is this channel for?",
+      "whichBot": "Bot that answers"
+    }
   }
 }

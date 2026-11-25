@@ -30,6 +30,7 @@ import { normalizePRBotAuthorOverrides } from '../../../shared/source-control/re
 import { normalizeMachineName } from '../../../shared/remote-runtime/host-metadata/machine-name'
 import { normalizeWorkspaceCleanupRules } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { sanitizeStreamSettingsUpdates } from './stream-settings-sanitization'
+import { sanitizeEcholSettingsUpdates } from './echol-data-settings-sanitization'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import {
   addMobilePairingCustomAddress,
@@ -89,6 +90,7 @@ export function updateSettings(
     sanitizedUpdates.agentSkillSharingEnabled = updates.agentSkillSharingEnabled === true
   }
   sanitizeStreamSettingsUpdates(updates, sanitizedUpdates)
+  sanitizeEcholSettingsUpdates(updates, sanitizedUpdates)
   if ('nestedWorkerMaxDepth' in updates) {
     sanitizedUpdates.nestedWorkerMaxDepth = resolveNestedWorkerMaxDepth({
       nestedWorkerMaxDepth: updates.nestedWorkerMaxDepth
