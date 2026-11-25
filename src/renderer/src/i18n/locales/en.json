@@ -31485,6 +31485,16 @@
       "yesterday": "Yesterday",
       "showWork": "Show work",
       "hideWork": "Hide work"
+    },
+    "pins": {
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "title": "Pinned",
+      "toggleLabel": "Pinned messages: {{count}}",
+      "empty": "Pin a bot's answer to keep it here.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "jump": "Jump"
     }
   }
 }

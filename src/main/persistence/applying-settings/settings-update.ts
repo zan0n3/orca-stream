@@ -31,6 +31,7 @@ import { normalizeMachineName } from '../../../shared/remote-runtime/host-metada
 import { normalizeWorkspaceCleanupRules } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { sanitizeStreamSettingsUpdates } from './stream-settings-sanitization'
 import { sanitizeEcholSettingsUpdates } from './echol-data-settings-sanitization'
+import { sanitizeEcholPinsUpdates } from './echol-pins-sanitization'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import {
   addMobilePairingCustomAddress,
@@ -91,6 +92,7 @@ export function updateSettings(
   }
   sanitizeStreamSettingsUpdates(updates, sanitizedUpdates)
   sanitizeEcholSettingsUpdates(updates, sanitizedUpdates)
+  sanitizeEcholPinsUpdates(updates, sanitizedUpdates)
   if ('nestedWorkerMaxDepth' in updates) {
     sanitizedUpdates.nestedWorkerMaxDepth = resolveNestedWorkerMaxDepth({
       nestedWorkerMaxDepth: updates.nestedWorkerMaxDepth
