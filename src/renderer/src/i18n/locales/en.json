@@ -31390,5 +31390,17 @@
       "title": "The stream desk hit an error.",
       "description": "The stream desk could not finish rendering. Retry to remount it, or reopen it."
     }
+  },
+  "echol": {
+    "pins": {
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "title": "Pinned",
+      "toggleLabel": "Pinned messages: {{count}}",
+      "empty": "Pin a bot's answer to keep it here.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "jump": "Jump"
+    }
   }
 }
