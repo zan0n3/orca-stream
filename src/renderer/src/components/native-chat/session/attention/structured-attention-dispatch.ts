@@ -123,6 +123,10 @@ function dispatchStructuredAttention(
       if (isWorktreeNotificationDeliveryMuted(useAppStore.getState(), request.workspaceId)) {
         return
       }
+      // orca-stream: Echol announces a group member's answer itself, as its channel; prompts still ring here.
+      if (edge.type === 'completion' && isBotGroupMemberSession(sessionId)) {
+        return
+      }
       // The receiving subscription identifies the paired source even when tab ownership is ambiguous.
       const owner =
         subscriptionTarget?.kind === 'environment'
