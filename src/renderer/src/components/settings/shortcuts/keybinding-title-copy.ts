@@ -146,6 +146,13 @@ const STATIC_TITLE_COPY = {
   'botItem.back': () => translate('keybindings.title.botItemBack', 'Back to items'),
   'botItem.previous': () => translate('keybindings.title.botItemPrevious', 'Previous item'),
   'botItem.next': () => translate('keybindings.title.botItemNext', 'Next item'),
+  'echol.quickSwitcher': () =>
+    translate('echol.switcher.shortcut.quickSwitcher', 'Jump to Echol channel or bot'),
+  'echol.nextChannel': () => translate('echol.switcher.shortcut.nextChannel', 'Next Echol channel'),
+  'echol.previousChannel': () =>
+    translate('echol.switcher.shortcut.previousChannel', 'Previous Echol channel'),
+  'echol.nextUnreadChannel': () =>
+    translate('echol.switcher.shortcut.nextUnreadChannel', 'Next unread Echol channel'),
   'terminal.toggleNativeChat': () =>
     translate('keybindings.title.terminalToggleNativeChat', 'Switch between Chat UI and terminal'),
   'sidebar.childWorkspaces.toggle': () =>
@@ -177,6 +184,7 @@ const GROUP_COPY = {
   'Terminal Panes': () => translate('keybindings.group.3492a954c8', 'Terminal panes'),
   Chat: () => translate('keybindings.group.chat', 'Chat'),
   Bots: () => translate('keybindings.group.bots', 'Bots'),
+  Echol: () => translate('echol.switcher.shortcut.group', 'Echol'),
   Agents: () => translate('keybindings.group.agents', 'Agents')
 } satisfies Record<string, () => string>
 

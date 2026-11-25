@@ -201,5 +201,45 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
     conflictGroups: ['global', 'tabs', 'botItem'],
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowDown'])
+  },
+  {
+    id: 'echol.quickSwitcher',
+    title: 'Jump to Echol channel or bot',
+    group: 'Echol',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'echol', 'channel', 'bot', 'jump', 'switch', 'quick switcher'],
+    defaultBindings: platformBindings(['Mod+Shift+K'])
+  },
+  {
+    id: 'echol.nextChannel',
+    title: 'Next Echol channel',
+    group: 'Echol',
+    scope: 'echol',
+    // Why: global and tab chords run first wherever focus is, so a rebind there would shadow this.
+    conflictGroups: ['global', 'tabs', 'echol'],
+    // The channel composer mirrors Slack: Alt+arrows switch channels from it.
+    runsInChatPrompt: true,
+    searchKeywords: ['shortcut', 'echol', 'channel', 'next', 'down'],
+    defaultBindings: platformBindings(['Alt+ArrowDown'])
+  },
+  {
+    id: 'echol.previousChannel',
+    title: 'Previous Echol channel',
+    group: 'Echol',
+    scope: 'echol',
+    conflictGroups: ['global', 'tabs', 'echol'],
+    runsInChatPrompt: true,
+    searchKeywords: ['shortcut', 'echol', 'channel', 'previous', 'up'],
+    defaultBindings: platformBindings(['Alt+ArrowUp'])
+  },
+  {
+    id: 'echol.nextUnreadChannel',
+    title: 'Next unread Echol channel',
+    group: 'Echol',
+    scope: 'echol',
+    conflictGroups: ['global', 'tabs', 'echol'],
+    runsInChatPrompt: true,
+    searchKeywords: ['shortcut', 'echol', 'channel', 'unread', 'next'],
+    defaultBindings: platformBindings(['Alt+Shift+ArrowDown'])
   }
 ]

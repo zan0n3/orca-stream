@@ -12,6 +12,7 @@ export type KeybindingScope =
   | 'chat'
   | 'settings'
   | 'botItem'
+  | 'echol'
 
 export type KeybindingContext = 'app' | 'terminal' | 'browser'
 
@@ -132,6 +133,10 @@ export type KeybindingActionId =
   | 'botItem.back'
   | 'botItem.previous'
   | 'botItem.next'
+  | 'echol.quickSwitcher'
+  | 'echol.nextChannel'
+  | 'echol.previousChannel'
+  | 'echol.nextUnreadChannel'
   | PluginKeybindingActionId
 
 export type KeybindingOverrides = Partial<Record<KeybindingActionId, string[]>>
