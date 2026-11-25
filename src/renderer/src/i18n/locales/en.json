@@ -31390,5 +31390,20 @@
       "title": "The stream desk hit an error.",
       "description": "The stream desk could not finish rendering. Retry to remount it, or reopen it."
     }
+  },
+  "echol": {
+    "alerts": {
+      "open": "Open",
+      "search": {
+        "tooShort": "Type {{count}} or more characters to search messages.",
+        "you": "You",
+        "label": "Channel search results",
+        "inThread": "in thread",
+        "searching": "Searching messages…",
+        "failed": "Couldn't search channel messages.",
+        "retry": "Try again",
+        "empty": "No channels or messages match."
+      }
+    }
   }
 }
