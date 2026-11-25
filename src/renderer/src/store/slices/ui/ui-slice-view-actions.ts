@@ -137,6 +137,22 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       set((state) => ({
         activeView: state.previousViewBeforeMobile
       })),
+    echolSelection: { channelId: null, threadId: null },
+    openEcholPage: (channelId, threadId) =>
+      set((state) => ({
+        activeView: 'echol',
+        previousViewBeforeEchol:
+          state.activeView === 'echol' ? state.previousViewBeforeEchol : state.activeView,
+        // Opening without a channel keeps the last one, so the rail returns to where the owner was.
+        echolSelection:
+          channelId === undefined
+            ? state.echolSelection
+            : { channelId, threadId: channelId ? (threadId ?? null) : null }
+      })),
+    closeEcholPage: () =>
+      set((state) => ({
+        activeView: state.previousViewBeforeEchol
+      })),
     setNewWorkspaceDraft: (draft) => set({ newWorkspaceDraft: draft }),
     clearNewWorkspaceDraft: () => set({ newWorkspaceDraft: null })
   }

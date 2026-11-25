@@ -3373,6 +3373,12 @@
       "subagents_other": "{{count}} subagents"
     }
   },
+  "echol": {
+    "shell": {
+      "unreadBadge_one": "{{count}} unread channel",
+      "unreadBadge_other": "{{count}} unread channels"
+    }
+  },
   "editor": {
     "pdfExport": {
       "errors": {

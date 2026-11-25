@@ -42,6 +42,7 @@ import {
   shownRailDestinationsFromKey,
   type AppRailDestinationId
 } from './app-rail-destinations'
+import { EcholShellRailIcon } from '@/components/echol/EcholShellRailIcon'
 import { getTitlebarSidebarToggle } from '@/app-shell/chrome/titlebar-sidebar-toggle-ref'
 
 /** Icon-only app navigation below the left titlebar; one tab stop, arrow keys move within it. */
@@ -183,6 +184,8 @@ export function AppRail({
     switch (id) {
       case 'tasks':
         return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
+      case 'echol':
+        return t('echol.shell.title', 'Echol')
       case 'automations':
         return t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')
       case 'artifacts':
@@ -201,6 +204,8 @@ export function AppRail({
     switch (id) {
       case 'tasks':
         return <List size={size} strokeWidth={strokeWidth} aria-hidden />
+      case 'echol':
+        return <EcholShellRailIcon size={size} strokeWidth={strokeWidth} />
       case 'automations':
         return <CalendarClock size={size} strokeWidth={strokeWidth} aria-hidden />
       case 'artifacts':

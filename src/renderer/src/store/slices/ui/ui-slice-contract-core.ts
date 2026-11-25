@@ -139,6 +139,7 @@ export type UiViewHistory =
   | 'skills'
   | 'artifacts'
   | 'mobile'
+  | 'echol'
 
 export type UISliceCore = {
   sidebarOpen: boolean
@@ -179,6 +180,11 @@ export type UISliceCore = {
   previousViewBeforeSkills: Exclude<UiViewHistory, 'skills'>
   previousViewBeforeMobile: Exclude<UiViewHistory, 'mobile'>
   previousViewBeforeArtifacts: Exclude<UiViewHistory, 'artifacts'>
+  previousViewBeforeEchol: Exclude<UiViewHistory, 'echol'>
+  /** The Echol channel (a bot group id) and thread the page shows. */
+  echolSelection: { channelId: string | null; threadId: string | null }
+  openEcholPage: (channelId?: string | null, threadId?: string | null) => void
+  closeEcholPage: () => void
   setActiveView: (view: UISliceCore['activeView']) => void
   taskPageData: TaskPageData
   taskResumeState: TaskResumeState | undefined
