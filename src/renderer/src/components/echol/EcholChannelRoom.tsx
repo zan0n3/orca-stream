@@ -1,0 +1,221 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+import { botTarget } from '@/lib/bot-hosts'
+import { useOrcaWindowForegroundFocused } from '@/attention/use-orca-window-foreground-focused'
+import type { BotGroup } from '../../../../shared/bots/bot-group'
+import type { NativeChatMessage } from '../../../../shared/native-chat/native-chat-types'
+import { BotGroupApprovalDock } from '../bots/BotGroupApprovalDock'
+import { BotGroupSessionReader } from '../bots/BotGroupSessionReader'
+import { BotGroupTranscriptOwner } from '../bots/BotGroupTranscriptOwner'
+import { useBotGroupTranscriptRows } from '../bots/bot-group-transcript-rows'
+import { useBotGroupLinkContextFor, type BotGroupRoomLinks } from '../bots/use-bot-group-room-links'
+import { NativeChatComposer } from '../native-chat/composer/NativeChatComposer'
+import { NativeChatPaneFileDropSurface } from '../native-chat/attachments/intake/NativeChatPaneFileDropSurface'
+import { NativeChatMentionNamesContext } from '../native-chat/native-chat-markdown-mentions'
+import { NativeChatSurface, NativeChatSurfaceFindBar } from '../native-chat/NativeChatSurface'
+import { NativeChatTranscriptColumn } from '../native-chat/NativeChatTranscriptColumn'
+import { NativeChatTranscriptViewport } from '../native-chat/NativeChatTranscriptViewport'
+import { useNativeChatSurface } from '../native-chat/use-native-chat-surface'
+import { markEcholChannelRead } from './use-echol-channels'
+import { echolChannelLatestAt } from './echol-channel-timeline'
+import { EcholChannelTimelineRows, echolChannelOwnerMessage } from './EcholChannelTimelineRows'
+import { useEcholChannelRoom } from './use-echol-channel-room'
+import { useBotTranscriptFollow } from '../bots/use-bot-transcript-follow'
+import type { NativeChatComposerHandle } from '../native-chat/composer/native-chat-composer-types'
+
+/** One room of a channel (the channel itself or one of its threads): its timeline and composer. */
+export function EcholChannelRoom({
+  channelId,
+  roomGroup,
+  threadId,
+  channelName,
+  channelLatestAt
+}: {
+  channelId: string
+  channelName: string
+  /** The group as listed. */
+  roomGroup: BotGroup
+  threadId: string | undefined
+  /** The channel's newest post as listed, which may be past the loaded page. */
+  channelLatestAt: number | null
+}): React.JSX.Element {
+  const t = useTranslate()
+  // Echol is a page, not a tab: one stable id per room scopes its chat surface and file links.
+  const tabId = `echol:${threadId ?? roomGroup.id}`
+  const composerRef = useRef<NativeChatComposerHandle>(null)
+  const room = useEcholChannelRoom({ roomGroup, threadId, tabId, composerRef })
+  const { group, rows, copyRows, roomContext, fileContexts, stop, sends } = room
+  const follow = useBotTranscriptFollow({
+    messageCopyText: copyRows.messageCopyText,
+    itemCount: rows.length,
+    isWorking: room.working,
+    isVisible: true
+  })
+  const {
+    scrollRef,
+    contentRef,
+    scrollerProps,
+    toolRunScroll,
+    forwardedGesture,
+    showJump,
+    jumpToLatest,
+    transcriptRef,
+    scrollMessageToTop
+  } = follow
+  const { sessions, reply } = room
+  const lines = useMemo(
+    () => ({ rows, group, fileContexts, roomContext, sessions, copyRows, stop, reply }),
+    [rows, group, fileContexts, roomContext, sessions, copyRows, stop, reply]
+  )
+  useEffect(() => {
+    if (sends > 0) {
+      jumpToLatest()
+    }
+  }, [sends, jumpToLatest])
+  const copyLines = useMemo(
+    () =>
+      rows.flatMap((row): NativeChatMessage[] =>
+        row.kind === 'post' && row.message.text
+          ? [echolChannelOwnerMessage(row.message)]
+          : row.kind === 'reply'
+            ? [
+                {
+                  id: `${row.turn.operationId}:echol-reply`,
+                  role: 'assistant',
+                  blocks: [{ type: 'text', text: row.reply.text }],
+                  timestamp: row.reply.at,
+                  source: 'transcript'
+                }
+              ]
+            : []
+      ),
+    [rows]
+  )
+  useBotGroupTranscriptRows(copyRows, 'echol-lines', copyLines)
+
+  const focused = useOrcaWindowForegroundFocused(true)
+  const roomLatest = echolChannelLatestAt(rows)
+  const latestAt =
+    threadId === undefined && channelLatestAt !== null
+      ? Math.max(channelLatestAt, roomLatest ?? 0)
+      : roomLatest
+  useEffect(() => {
+    if (focused && room.loaded && latestAt !== null) {
+      markEcholChannelRead(channelId, latestAt)
+    }
+  }, [focused, room.loaded, channelId, latestAt])
+
+  const baseComposerRoom = room.composer.room
+  const composerRoom = useMemo(
+    () =>
+      baseComposerRoom && {
+        ...baseComposerRoom,
+        placeholder: t(
+          'echol.channel.composerPlaceholder',
+          'Message #{{name}}, @ to mention a bot',
+          {
+            name: channelName
+          }
+        )
+      },
+    [baseComposerRoom, channelName, t]
+  )
+
+  const roomLinkContext = roomContext?.fileLinkContext ?? null
+  const linkContextFor = useBotGroupLinkContextFor(fileContexts, roomLinkContext)
+  const surface = useNativeChatSurface({
+    tabId,
+    sessionId: `bot-group:${room.roomId}`,
+    isVisible: true,
+    isFocusedGroup: true,
+    composerRef,
+    transcriptRef,
+    fileLinkContext: roomLinkContext,
+    composerReady: true,
+    conversationShown: room.messages.length > 0,
+    menu: { showTerminalPaneActions: false, fileLinkContext: linkContextFor },
+    sessionHistory: 'workspace'
+  })
+  const { onLinkClick } = surface
+  const roomLinks = useMemo<BotGroupRoomLinks>(
+    () => ({ onLinkClick, request: surface.requestLinkActions, rootRef: surface.rootRef }),
+    [onLinkClick, surface.requestLinkActions, surface.rootRef]
+  )
+  return (
+    <NativeChatPaneFileDropSurface className="relative flex h-full min-h-0 w-full min-w-0">
+      <NativeChatSurface
+        surface={surface}
+        working={room.working}
+        data-echol-channel={channelId}
+        data-bot-group={group.id}
+      >
+        {room.readers.map((reader) => (
+          <BotGroupSessionReader
+            key={reader.sessionId}
+            target={botTarget(group)}
+            turn={reader}
+            visible
+            report={room.report}
+          />
+        ))}
+        <NativeChatMentionNamesContext.Provider value={room.composer.mentionNames}>
+          <NativeChatTranscriptViewport
+            scrollRef={scrollRef}
+            scrollerProps={scrollerProps}
+            toolRunScroll={toolRunScroll}
+            forwardedGesture={forwardedGesture}
+            showJump={showJump}
+            onJump={jumpToLatest}
+            overlays={<NativeChatSurfaceFindBar surface={surface} isVisible />}
+          >
+            <BotGroupTranscriptOwner context={roomContext} sessionId={null} tabId={tabId} isVisible>
+              <NativeChatTranscriptColumn ref={contentRef} className="pt-2 pb-6">
+                {room.hasEarlier ? (
+                  <div className="flex justify-center py-2">
+                    <Button variant="ghost" size="sm" onClick={room.loadEarlier}>
+                      {t('bots.groups.loadEarlierMessages', 'Load earlier messages')}
+                    </Button>
+                  </div>
+                ) : null}
+                {!room.loaded ? (
+                  <p className="py-12 text-center text-sm text-chat-foreground-faint">
+                    {t('echol.channel.loading', 'Loading messages…')}
+                  </p>
+                ) : room.messages.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-chat-foreground-faint">
+                    {t('echol.channel.empty', 'Say hi: @mention a bot to ask it something')}
+                  </p>
+                ) : (
+                  <EcholChannelTimelineRows
+                    room={lines}
+                    scrollMessageToTop={scrollMessageToTop}
+                    roomLinks={roomLinks}
+                    tabId={tabId}
+                  />
+                )}
+              </NativeChatTranscriptColumn>
+            </BotGroupTranscriptOwner>
+          </NativeChatTranscriptViewport>
+        </NativeChatMentionNamesContext.Provider>
+        <BotGroupApprovalDock group={group} sessions={room.sessions} />
+        <NativeChatComposer
+          ref={composerRef}
+          terminalTabId={tabId}
+          paneKey={room.draftScope}
+          draftScopeKey={room.draftScope}
+          targetPtyId={null}
+          agent={room.agent}
+          structuredTransport={room.transport}
+          room={composerRoom}
+          isWorking={room.working}
+          canSend
+          onStop={() => stop()}
+          notices={
+            room.error ? [{ key: 'echol-channel-error', kind: 'error', text: room.error }] : []
+          }
+        />
+      </NativeChatSurface>
+    </NativeChatPaneFileDropSurface>
+  )
+}
