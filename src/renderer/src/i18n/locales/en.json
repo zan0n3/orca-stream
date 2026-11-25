@@ -31458,6 +31458,33 @@
         "retry": "Try again",
         "empty": "No channels or messages match."
       }
+    },
+    "channel": {
+      "loadingChannel": "Loading channel…",
+      "gone": "This channel no longer exists.",
+      "backToEchol": "Back to Echol",
+      "threadGone": "This thread is no longer in the channel.",
+      "backToChannel": "Back to #{{name}}",
+      "membersAndSettings": "Members and settings",
+      "replyModeLabel": "Replies: {{mode}}",
+      "replyModeAll": "Everyone answers",
+      "replyModeMentions": "Only @mentioned bots answer",
+      "replyModeBot": "Only {{name}} answers",
+      "replyModeOneBot": "One bot answers",
+      "threads": "Threads",
+      "closeThreads": "Close threads",
+      "mainRoom": "Channel",
+      "noThreads": "No threads yet. A thread starts every bot on a fresh session.",
+      "untitledThread": "New thread",
+      "newThread": "New thread",
+      "loading": "Loading messages…",
+      "empty": "Say hi: @mention a bot to ask it something",
+      "composerPlaceholder": "Message #{{name}}, @ to mention a bot",
+      "you": "You",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "showWork": "Show work",
+      "hideWork": "Hide work"
     }
   }
 }
