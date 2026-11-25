@@ -31445,6 +31445,19 @@
       "topic": "Topic",
       "topicPlaceholder": "What is this channel for?",
       "whichBot": "Bot that answers"
+    },
+    "alerts": {
+      "open": "Open",
+      "search": {
+        "tooShort": "Type {{count}} or more characters to search messages.",
+        "you": "You",
+        "label": "Channel search results",
+        "inThread": "in thread",
+        "searching": "Searching messages…",
+        "failed": "Couldn't search channel messages.",
+        "retry": "Try again",
+        "empty": "No channels or messages match."
+      }
     }
   }
 }
