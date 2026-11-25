@@ -10,6 +10,7 @@ import { showsFloatingRightSidebarToggle } from '@/components/right-sidebar/visi
 import Sidebar from '../components/sidebar/index'
 import { AppRail } from '../components/app-rail/AppRail'
 import { EcholBackgroundWatcher } from '../components/echol/EcholBackgroundWatcher'
+import { EcholKeyboardLayer } from '../components/echol/EcholKeyboardLayer'
 import { APP_RAIL_WIDTH } from '../components/app-rail/app-rail-layout'
 import RightSidebar from '../components/right-sidebar/RightSidebar'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
@@ -284,6 +285,7 @@ export function AppWorkspaceShell(props: {
                   ) : null}
                   {/* Outside the page's Suspense and boundary, so page switches never remount it. */}
                   <EcholBackgroundWatcher />
+                  <EcholKeyboardLayer />
                   <Suspense fallback={null}>
                     <RecoverableRenderErrorBoundary
                       boundaryId={`page.${layout.activeView}`}

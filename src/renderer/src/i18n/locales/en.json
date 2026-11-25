@@ -31495,6 +31495,33 @@
       "copy": "Copy",
       "copied": "Copied",
       "jump": "Jump"
+    },
+    "switcher": {
+      "title": "Jump to",
+      "description": "Find an Echol channel or a bot.",
+      "placeholder": "Jump to a channel or bot…",
+      "empty": "No channels or bots match.",
+      "createChannel": "Create channel ‘{{name}}’",
+      "muted": "Muted",
+      "unread": "Unread",
+      "botKind": "Bot",
+      "shortcut": {
+        "group": "Echol",
+        "quickSwitcher": "Jump to Echol channel or bot",
+        "nextChannel": "Next Echol channel",
+        "previousChannel": "Previous Echol channel",
+        "nextUnreadChannel": "Next unread Echol channel"
+      },
+      "paletteAction": {
+        "title": "Go to Echol Channel…",
+        "description": "Jump to an Echol channel or a bot.",
+        "verbs": {
+          "echol": "echol",
+          "channel": "channel",
+          "goToChannel": "go to channel",
+          "jumpTo": "jump to"
+        }
+      }
     }
   }
 }

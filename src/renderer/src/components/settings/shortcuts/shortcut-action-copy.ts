@@ -16,7 +16,8 @@ const GROUP_KEYS: Record<string, string> = {
   'Terminal Panes': 'settings.shortcuts.groups.terminalPanes',
   Agents: 'settings.shortcuts.groups.agents',
   Chat: 'settings.shortcuts.groups.chat',
-  Bots: 'settings.shortcuts.groups.bots'
+  Bots: 'settings.shortcuts.groups.bots',
+  Echol: 'echol.switcher.shortcut.group'
 }
 
 export function translateShortcutActionTitle(actionId: string, fallback: string): string {

@@ -2,6 +2,7 @@ import { gitGraphSupport, openGitGraph } from '@/lib/source-control/graph/git-gr
 import {
   GitGraph,
   FileText,
+  Hash,
   FolderPlus,
   Globe,
   PanelRightClose,
@@ -19,6 +20,7 @@ import {
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getNativeChatSplitQuickActions } from './native-chat-split-quick-actions'
+import { openEcholQuickSwitcher } from '../echol/echol-switcher-open-state'
 
 export type CmdJQuickActionRunResult =
   | { status: 'ok' }
@@ -222,6 +224,28 @@ export const getCmdJQuickActions = createLocalizedCatalog((): CmdJQuickAction[] 
         return { status: 'unavailable', reason: availability.reason }
       }
       ctx.deleteActiveWorkspace()
+      return { status: 'ok' }
+    }
+  },
+  {
+    id: 'go-to-echol-channel',
+    kind: 'action',
+    title: translate('echol.switcher.paletteAction.title', 'Go to Echol Channel…'),
+    description: translate(
+      'echol.switcher.paletteAction.description',
+      'Jump to an Echol channel or a bot.'
+    ),
+    icon: Hash,
+    verbKeywords: [
+      translate('echol.switcher.paletteAction.verbs.echol', 'echol'),
+      translate('echol.switcher.paletteAction.verbs.channel', 'channel'),
+      translate('echol.switcher.paletteAction.verbs.goToChannel', 'go to channel'),
+      translate('echol.switcher.paletteAction.verbs.jumpTo', 'jump to')
+    ],
+    isAvailable: () => ({ available: true }),
+    run: async () => {
+      // After the palette's own close settles, like Create Worktree's composer.
+      queueMicrotask(openEcholQuickSwitcher)
       return { status: 'ok' }
     }
   },
