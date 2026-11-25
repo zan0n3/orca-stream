@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { ChevronRight, Plus } from 'lucide-react-native'
+import { ChevronRight, Hash, Plus } from 'lucide-react-native'
 import { summarizeBotPreview } from '../../../src/shared/bots/bot-collapsed-preview'
 import type { BotsListEndLine, Section } from '../worktree/workspace-list/workspace-list-types'
 import { colors, pressedStyle, spacing } from '../theme/mobile-theme'
@@ -19,13 +19,16 @@ export function MobileBotsSectionHeader({
   collapsed: savedCollapsed,
   pending,
   onToggle,
-  onNew
+  onNew,
+  onEchol = null
 }: {
   section: Section
   collapsed: boolean
   pending: boolean
   onToggle: () => void
   onNew: (() => void) | null
+  /** Opens Echol, where the computer's groups are channels. */
+  onEchol?: (() => void) | null
 }) {
   useMobileColorScheme()
   const t = useMobileTranslation()
@@ -95,6 +98,17 @@ export function MobileBotsSectionHeader({
         ) : null}
         {mark ? <View style={styles.mark}>{mark}</View> : null}
       </Pressable>
+      {onEchol ? (
+        <Pressable
+          onPress={onEchol}
+          accessibilityRole="button"
+          accessibilityLabel={t('bots.section.echol', 'Echol channels')}
+          hitSlop={spacing.sm}
+          style={({ pressed }) => [styles.add, styles.beforeAdd, pressed && pressedStyle]}
+        >
+          <Hash size={16} color={colors.textSecondary} />
+        </Pressable>
+      ) : null}
       {onNew ? (
         <Pressable
           onPress={onNew}
@@ -144,6 +158,8 @@ const styles = themedStyleSheet(() => ({
     paddingLeft: spacing.md,
     paddingRight: spacing.lg
   },
+  // Beside the "+", the pair keep one gap between them.
+  beforeAdd: { paddingRight: spacing.xs },
   end: {
     paddingLeft: WORKTREE_ROW_LAYOUT.textInset,
     paddingRight: spacing.lg,

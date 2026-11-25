@@ -17,6 +17,7 @@ import { useHostDisplay } from '../host-descriptors/use-host-display'
 import { useSettledMobileNativeChatInputLock } from '../session/native-chat/composer/field/use-mobile-native-chat-input-lease'
 import { mobileNativeChatHostOutage } from '../session/native-chat/status/mobile-native-chat-host-outage'
 import { MobileBotGroupRoom } from './MobileBotGroupRoom'
+import { echolRoomTitle } from '../echol/echol-channel-route'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { keptHomeComputers, subscribeKeptHomeComputers } from '../home/bots/kept-home-computers'
 
@@ -32,7 +33,12 @@ export function MobileBotGroupChat() {
   const router = useRouteHandoff()
   const insets = useSafeAreaInsets()
   const forceReconnect = useForceReconnect()
-  const params = useLocalSearchParams<{ hostId: string; groupId: string; threadId?: string }>()
+  const params = useLocalSearchParams<{
+    hostId: string
+    groupId: string
+    threadId?: string
+    channel?: string
+  }>()
   const { client, state } = useHostClient(params.hostId)
   const connected = client !== null && state === 'connected'
   // Once open, the room outlasts an outage and Reconnect's new client, keeping its transcript as a chat does.
@@ -76,6 +82,7 @@ export function MobileBotGroupChat() {
         outage={outage}
         groupId={params.groupId}
         initialThreadId={params.threadId}
+        channel={params.channel === '1'}
         hostId={params.hostId}
         hostName={hostName}
         visible={focused}
@@ -92,7 +99,7 @@ export function MobileBotGroupChat() {
             onPress={() => router.back()}
           />
         }
-        title={keptName ?? t('bots.groups.group', 'Group')}
+        title={echolRoomTitle(keptName, params.channel === '1', t)}
       />
       {state === 'connecting' || state === 'handshaking' ? (
         <MobileStateView loading title={t('common.connectingToHost', 'Connecting to host…')} />

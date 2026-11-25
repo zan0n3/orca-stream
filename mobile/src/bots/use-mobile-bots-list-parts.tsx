@@ -45,6 +45,14 @@ export function useMobileBotsListParts(controller: HostScreenController) {
         pending={pendingKeys.has(collapseKey)}
         onToggle={() => toggle(collapseKey)}
         onNew={newBotHostId ? onNew : null}
+        onEchol={
+          groupEditor.supported && newBotHostId
+            ? () =>
+                controller.actions.navigateFromHostList(
+                  `/h/${encodeURIComponent(controller.hostId ?? '')}/echol`
+                )
+            : null
+        }
       />
     )
   }

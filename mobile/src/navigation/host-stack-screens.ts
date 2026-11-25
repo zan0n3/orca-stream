@@ -33,6 +33,12 @@ export const HOST_STACK_SCREENS = [
     }
   },
   {
+    name: '[hostId]/echol',
+    get title() {
+      return translate('navigation.hostStackScreens.echol', 'Echol')
+    }
+  },
+  {
     name: '[hostId]/session/[worktreeId]',
     get title() {
       return translate('navigation.hostStackScreens.terminal', 'Terminal')
