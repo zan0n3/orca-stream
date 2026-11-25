@@ -153,7 +153,8 @@ export async function removeBotFromGroups(groups: BotGroupRuntime, botId: string
 /** Another room in the group: every current member on a fresh session, as a new chat starts. */
 export function createBotGroupThread(
   groups: BotGroupRuntime,
-  groupId: string
+  groupId: string,
+  title?: string
 ): Promise<{ group: BotGroup; threadId: string }> {
   return runKeyedSerializedOperation(groups.queues, groupId, async () => {
     const previous = groups.store.get(groupId)
@@ -170,7 +171,10 @@ export function createBotGroupThread(
     const threadId = `bot-group-thread-${randomUUID()}`
     const group: BotGroup = {
       ...previous,
-      threads: [...(previous.threads ?? []), { id: threadId, createdAt: Date.now(), members }]
+      threads: [
+        ...(previous.threads ?? []),
+        { id: threadId, createdAt: Date.now(), members, ...(title ? { title } : {}) }
+      ]
     }
     try {
       groups.store.put(group)

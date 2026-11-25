@@ -174,10 +174,13 @@ export class BotGroupRuntime {
   removeBot = (botId: string) => removeBotFromGroups(this, botId)
   send = (input: z.infer<typeof BotGroupSend>, options?: SendBotGroupMessageOptions) =>
     sendBotGroupMessage(this, input, options)
-  newThread = (groupId: string) =>
-    createBotGroupThread(this, groupId).then((made) => ({ ...made, group: this.named(made.group) }))
-  read = (groupId: string, beforeSequence?: number, threadId?: string) =>
-    readBotGroup(this, groupId, beforeSequence, threadId)
+  newThread = (groupId: string, title?: string) =>
+    createBotGroupThread(this, groupId, title).then((made) => ({
+      ...made,
+      group: this.named(made.group)
+    }))
+  read = (groupId: string, beforeSequence?: number, threadId?: string, replies?: boolean) =>
+    readBotGroup(this, groupId, beforeSequence, threadId, replies)
   stop = (groupId: string, botId?: string, threadId?: string) =>
     stopBotGroup(this, groupId, botId, threadId)
   resumePending = () => resumePendingGroupDeliveries(this)

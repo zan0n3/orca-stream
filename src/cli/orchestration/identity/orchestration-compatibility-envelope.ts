@@ -42,7 +42,12 @@ const SESSION_EVIDENCE_METHODS: ReadonlySet<string> = new Set([
 ])
 
 function namesChatCaller(method: string): boolean {
-  return SESSION_EVIDENCE_METHODS.has(method) || method.startsWith('browser.')
+  return (
+    SESSION_EVIDENCE_METHODS.has(method) ||
+    method.startsWith('browser.') ||
+    // Group rooms refuse a bot's chat; the owner's own shell names none.
+    method.startsWith('bots.groups.')
+  )
 }
 
 /** The caller evidence one request carries, read from this process's environment once. */
