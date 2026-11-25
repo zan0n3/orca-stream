@@ -10,6 +10,7 @@ import { EcholChannelSettingsDialog } from './EcholChannelSettingsDialog'
 import { EcholChannelThreads } from './EcholChannelThreads'
 import { openEchol } from './echol-navigation'
 import { useEcholChannel } from './use-echol-channels'
+import { EcholPinnedPanel } from './EcholPinnedPanel'
 
 function EcholChannelNotice({
   text,
@@ -43,6 +44,7 @@ export function EcholChannelView({
   // The channel list can lag the group list; the group alone is enough to draw the room.
   const group = channel?.group ?? groups.find((candidate) => candidate.id === channelId)
   const [threadsOpen, setThreadsOpen] = useState(threadId !== null)
+  const [pinsOpen, setPinsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   if (!group) {
     return hasListedLocalBotGroups() ? (
@@ -67,7 +69,17 @@ export function EcholChannelView({
           thread ? (thread.title ?? t('echol.channel.untitledThread', 'New thread')) : null
         }
         threadsOpen={threadsOpen}
-        onToggleThreads={() => setThreadsOpen(!threadsOpen)}
+        onToggleThreads={() => {
+          setThreadsOpen(!threadsOpen)
+          setPinsOpen(false)
+        }}
+        pinsOpen={pinsOpen}
+        onPinsOpenChange={(open) => {
+          setPinsOpen(open)
+          if (open) {
+            setThreadsOpen(false)
+          }
+        }}
         onOpenSettings={() => setSettingsOpen(true)}
       />
       <div className="flex min-h-0 flex-1">
@@ -101,6 +113,7 @@ export function EcholChannelView({
             onClose={() => setThreadsOpen(false)}
           />
         ) : null}
+        {pinsOpen ? <EcholPinnedPanel channelId={channelId} /> : null}
       </div>
       <EcholChannelSettingsDialog
         channelId={channelId}

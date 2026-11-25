@@ -188,6 +188,8 @@ export function EcholChannelRoom({
                   </p>
                 ) : (
                   <EcholChannelTimelineRows
+                    channelId={channelId}
+                    threadId={threadId}
                     room={lines}
                     scrollMessageToTop={scrollMessageToTop}
                     roomLinks={roomLinks}

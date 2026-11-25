@@ -22,6 +22,7 @@ import type { NativeChatMessage } from '../../../../shared/native-chat/native-ch
 import { EcholChannelDayRule, EcholChannelLine, EcholChannelOwnerAvatar } from './EcholChannelLine'
 import type { EcholChannelTimelineRow } from './echol-channel-timeline'
 import type { EcholChannelRoomState } from './use-echol-channel-room'
+import { EcholPinButton } from './EcholPinButton'
 
 /** The owner's post as a chat message, for the rows that draw an automation's run. */
 export function echolChannelOwnerMessage(message: BotGroupMessage): NativeChatMessage {
@@ -47,11 +48,15 @@ function turnBot(hostId: ExecutionHostId, turn: Turn) {
 }
 
 export function EcholChannelTimelineRows({
+  channelId,
+  threadId,
   room,
   scrollMessageToTop,
   roomLinks,
   tabId
 }: {
+  channelId: string
+  threadId: string | undefined
   /** The room's lines and actions; never its refs, which the compiler keeps out of props. */
   room: Pick<
     EcholChannelRoomState,
@@ -158,6 +163,16 @@ export function EcholChannelTimelineRows({
             messageId={`${row.turn.operationId}:echol-reply`}
             actions={
               <>
+                <EcholPinButton
+                  channelId={channelId}
+                  threadId={threadId ?? null}
+                  message={{
+                    authorName: row.turn.botName,
+                    botId: row.turn.botId,
+                    text: row.reply.text,
+                    at: row.reply.at
+                  }}
+                />
                 <Button
                   variant="ghost"
                   size="icon-xs"

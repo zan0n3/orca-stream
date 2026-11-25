@@ -6,6 +6,7 @@ import { Toggle } from '@/components/ui/toggle'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { BotGroupFaceCluster } from '../bots/BotGroupFaceCluster'
 import { openEchol } from './echol-navigation'
+import { EcholPinsButton } from './EcholPinsButton'
 
 /** Who answers the owner's posts, as the group's reply mode says. */
 function EcholChannelReplyMode({
@@ -55,6 +56,8 @@ export function EcholChannelHeader({
   threadTitle,
   threadsOpen,
   onToggleThreads,
+  pinsOpen,
+  onPinsOpenChange,
   onOpenSettings
 }: {
   channelId: string
@@ -65,6 +68,8 @@ export function EcholChannelHeader({
   threadTitle: string | null
   threadsOpen: boolean
   onToggleThreads: () => void
+  pinsOpen: boolean
+  onPinsOpenChange: (open: boolean) => void
   onOpenSettings: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -105,6 +110,7 @@ export function EcholChannelHeader({
         <span className="tabular-nums text-muted-foreground">{members.length}</span>
         <Settings2 className="size-4 text-muted-foreground" />
       </Button>
+      <EcholPinsButton channelId={channelId} open={pinsOpen} onOpenChange={onPinsOpenChange} />
       <Toggle
         size="sm"
         aria-label={t('echol.channel.threads', 'Threads')}
