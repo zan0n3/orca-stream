@@ -119,7 +119,9 @@ export const BotGroupCreate = z.object({
   remoteBots: RemoteBots.optional()
 })
 export const BotGroupRead = Room.extend({
-  beforeSequence: z.number().int().positive().optional()
+  beforeSequence: z.number().int().positive().optional(),
+  /** Keep each finished turn's saved reply, for readers with no member chat open (the CLI). */
+  replies: z.boolean().optional()
 })
 export const BotGroupUpdate = Revision.extend({
   name: BotNameSchema.optional(),
@@ -142,7 +144,10 @@ export const BotGroupSend = Revision.extend({
   'Message text or image is required.'
 )
 export const BotGroupStop = Room.extend({ botId: z.string().min(1).optional() })
-export const BotGroupNewThread = GroupId.extend({})
+export const BotGroupNewThread = GroupId.extend({
+  /** Its tab's name; absent, the thread's first post names it. */
+  title: z.string().trim().min(1).max(80).optional()
+})
 export const BotGroupDelete = GroupId
 
 type GroupJournal = {

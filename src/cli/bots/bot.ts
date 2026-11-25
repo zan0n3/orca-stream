@@ -55,16 +55,25 @@ export type HostBot = Bot &
     threadReplies: boolean
   }
 
+/** The bot `selector` names: its id, else its name in any case. */
+export function matchBot<T extends Pick<Bot, 'id' | 'name'>>(
+  bots: readonly T[],
+  selector: string
+): T | undefined {
+  const key = selector.toLowerCase()
+  return (
+    bots.find((entry) => entry.id === selector) ??
+    bots.find((entry) => entry.name.toLowerCase() === key)
+  )
+}
+
 /** The bot named by id or name (any case), with what its host's Orca Cloud takes. */
 export async function findBot(
   client: HandlerContext['client'],
   selector: string
 ): Promise<HostBot> {
   const { result } = await callBots<BotsListResult>(client, 'bots.list')
-  const key = selector.toLowerCase()
-  const bot =
-    result.bots.find((entry) => entry.id === selector) ??
-    result.bots.find((entry) => entry.name.toLowerCase() === key)
+  const bot = matchBot(result.bots, selector)
   if (!bot) {
     throw new RuntimeClientError('invalid_argument', `No bot named ${selector}`)
   }

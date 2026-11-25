@@ -95,6 +95,8 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   'Bots:',
   '  bot reply                 Answer, as the bot, where this run was woken',
   '  bot connectors            Show which tool each service uses and whether it is signed in',
+  '  echol channels|create     List or make Echol channels (bot groups) and their bots',
+  "  echol post|read           Post in a channel as yourself; --wait prints the bots' answers",
   '  slack find|check          Find a Slack channel by name or link; check the bot is in it',
   '  slack read|post|react     Read, post or react in Slack as this bot',
   '  google status|connect     Connect Google on this computer; see which services work',

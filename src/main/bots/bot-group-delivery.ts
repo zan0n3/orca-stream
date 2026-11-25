@@ -294,7 +294,8 @@ export function readBotGroup(
   groups: BotGroupRuntime,
   groupId: string,
   beforeSequence?: number,
-  threadId?: string
+  threadId?: string,
+  replies = false
 ) {
   const group = groups.store.room(groupId, threadId)
   const messages = collectRemoteAnswers(
@@ -304,11 +305,12 @@ export function readBotGroup(
   settleDeadGroupMailTurns(groups, messages)
   return {
     group,
-    // Saved replies feed later posts' context only; the room renders each turn from its chat.
-    messages: presentPageAnswers(messages).map((message) => ({
-      ...message,
-      turns: message.turns.map(({ reply: _reply, ...turn }) => turn)
-    })),
+    // The room renders each turn from its chat; only a reader without one asks for saved replies.
+    messages: presentPageAnswers(messages).map((message) =>
+      replies
+        ? message
+        : { ...message, turns: message.turns.map(({ reply: _reply, ...turn }) => turn) }
+    ),
     hasEarlier:
       messages.length > 0 &&
       groups.store.roomMessages(groupId, threadId, 1, messages[0].sequence).length > 0
