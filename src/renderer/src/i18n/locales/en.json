@@ -31549,6 +31549,19 @@
           "jumpTo": "jump to"
         }
       }
+    },
+    "canvas": {
+      "switcher": "Canvases",
+      "updated": "Updated {{time}}",
+      "loading": "Loading canvas…",
+      "failedTitle": "Couldn’t load the canvas",
+      "failedDescription": "This channel’s bots couldn’t be reached. Orca keeps trying.",
+      "noneTitle": "No canvas in this channel",
+      "noneDescription": "A bot’s canvas is the board.html it keeps in its home. When a bot in this channel writes one, it shows here.",
+      "title": "{{name}}’s canvas",
+      "openChat": "Open in {{name}}’s chat",
+      "emptyTitle": "{{name}} hasn’t written its canvas yet",
+      "emptyDescription": "It shows here as soon as {{name}} writes board.html in its home."
     }
   }
 }

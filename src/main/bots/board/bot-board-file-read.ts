@@ -1,6 +1,7 @@
 // A bot's board as its chat shows it: the page read like a chat visual, with the pictures beside it inlined.
 import { createHash } from 'node:crypto'
-import { lstat, readFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { lstat, open } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   BOT_BOARD_FILE,
@@ -20,16 +21,23 @@ export async function readBotHomeSibling(
   maxBytes: number
 ): Promise<Buffer | null> {
   const path = join(folder, name)
-  try {
-    const stats = await lstat(path)
-    if (!stats.isFile() || stats.size > maxBytes) {
-      return null
-    }
-    const bytes = await readFile(path)
-    return bytes.length <= maxBytes ? bytes : null
-  } catch {
+  // Windows has no O_NOFOLLOW, so lstat refuses a link there; the opened file's own stats decide the rest.
+  if (!(await lstat(path).catch(() => null))?.isFile()) {
     return null
   }
+  const handle = await open(
+    path,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  ).catch(() => null)
+  if (!handle) {
+    return null
+  }
+  const bytes = await handle
+    .stat()
+    .then((stats) => (stats.isFile() && stats.size <= maxBytes ? handle.readFile() : null))
+    .catch(() => null)
+  await handle.close().catch(() => {})
+  return bytes && bytes.length <= maxBytes ? bytes : null
 }
 
 export async function botBoardFileExists(folder: string): Promise<boolean> {
@@ -50,6 +58,8 @@ export async function readBotBoardFile(
   if (!page?.ok || !('html' in page)) {
     return null
   }
+  const pageStats = await lstat(join(folder, BOT_BOARD_FILE)).catch(() => null)
+  let updatedAt = pageStats?.mtimeMs ?? 0
   // Sized and dated first, so an unchanged poll reads no picture.
   const hash = createHash('sha256').update(page.revision)
   const images: string[] = []
@@ -64,6 +74,7 @@ export async function readBotBoardFile(
       continue
     }
     total += stats.size
+    updatedAt = Math.max(updatedAt, stats.mtimeMs)
     images.push(name)
     hash.update(`\n${name}:${stats.size}:${stats.mtimeMs}`)
   }
@@ -78,5 +89,9 @@ export async function readBotBoardFile(
       urls.set(name, `data:${botBoardImageType(name)};base64,${bytes.toString('base64')}`)
     }
   }
-  return { revision, html: withBotBoardImages(page.html, urls) }
+  return {
+    revision,
+    html: withBotBoardImages(page.html, urls),
+    ...(updatedAt > 0 ? { updatedAt: Math.round(updatedAt) } : {})
+  }
 }

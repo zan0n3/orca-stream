@@ -103,7 +103,12 @@ export function parseBotBoardActions(text: string): BotBoardAction[] {
   return [...actions.values()]
 }
 
-export type BotBoardDocument = { revision: string; html: string }
+export type BotBoardDocument = {
+  revision: string
+  html: string
+  /** When the page or a picture it shows last changed (ms); older hosts send none. */
+  updatedAt?: number
+}
 
 /** `board: false`: this bot has no board, and its chat is laid out as any other. */
 export type BotBoardReadResult =
