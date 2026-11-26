@@ -3,7 +3,8 @@ import type { GlobalSettings } from '../../../shared/settings/global-settings-ty
 
 export const ECHOL_OWNER_NAME_MAX_LENGTH = 60
 export const ECHOL_OWNER_AVATAR_MAX_BYTES = 400 * 1024
-const AVATAR_DATA_URL = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/
+// GIF so an animated picture keeps moving; SVG stays out (it can carry script).
+const AVATAR_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {

@@ -4,7 +4,7 @@ import { normalizeEcholOwner } from './echol-owner-settings-sanitization'
 const PNG = 'data:image/png;base64,iVBORw0KGgo='
 
 describe('normalizeEcholOwner', () => {
-  it('keeps a trimmed, capped name and only small png/jpeg/webp data URLs', () => {
+  it('keeps a trimmed, capped name and only small png/jpeg/webp/gif data URLs', () => {
     expect(normalizeEcholOwner({ name: `  ${'n'.repeat(80)}  `, avatar: PNG })).toEqual({
       name: 'n'.repeat(60),
       avatar: PNG
@@ -12,9 +12,11 @@ describe('normalizeEcholOwner', () => {
     expect(normalizeEcholOwner({ name: '   ', avatar: 'data:image/jpeg;base64,/9j/4AAQ' })).toEqual(
       { avatar: 'data:image/jpeg;base64,/9j/4AAQ' }
     )
+    expect(normalizeEcholOwner({ avatar: 'data:image/gif;base64,R0lGODlh' })).toEqual({
+      avatar: 'data:image/gif;base64,R0lGODlh'
+    })
     for (const avatar of [
       'data:image/svg+xml;base64,PHN2Zz4=',
-      'data:image/gif;base64,R0lGODlh',
       'https://example.com/me.png',
       'file:///etc/passwd',
       `${PNG}"><script>`,
