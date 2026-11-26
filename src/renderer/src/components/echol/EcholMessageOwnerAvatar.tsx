@@ -32,7 +32,7 @@ export function EcholMessageOwnerAvatar({
         alt=""
         aria-hidden
         draggable={false}
-        className="size-9 shrink-0 rounded-md object-cover"
+        className="size-9 max-w-none shrink-0 rounded-md object-cover"
         onError={() => setFailedUrl(avatarUrl)}
       />
     )

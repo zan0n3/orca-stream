@@ -67,7 +67,7 @@ export function EcholChannelLine({
       data-echol-line
       data-native-chat-message-id={messageId}
       className={cn(
-        'group/line relative grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2 px-5 hover:bg-accent/20',
+        'group/line relative grid grid-cols-[calc(var(--spacing)*9)_minmax(0,1fr)] gap-x-2 px-5 hover:bg-accent/20',
         // A row whose menu is open keeps its highlight and toolbar while the pointer is in the menu.
         'has-[[data-echol-toolbar]_[data-state=open]]:bg-accent/20',
         continued ? 'py-0.5' : 'mt-1 pt-2 pb-1'

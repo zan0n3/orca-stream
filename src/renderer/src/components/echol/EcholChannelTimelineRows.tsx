@@ -218,6 +218,8 @@ export function EcholChannelTimelineRows({
               >
                 <NativeChatMarkdown
                   rowKey={`${row.turn.operationId}:echol-reply`}
+                  // Why: answers can hold ::orca-visual blocks, drawn in the member session's visual owner.
+                  visualMessageId={`${row.turn.operationId}:echol-reply`}
                   content={row.reply.text}
                   variant="document"
                   className="text-sm"
