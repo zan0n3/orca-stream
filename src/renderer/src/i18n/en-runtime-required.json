@@ -3374,6 +3374,10 @@
     }
   },
   "echol": {
+    "header": {
+      "threadCount_one": "{{count}} thread",
+      "threadCount_other": "{{count}} threads"
+    },
     "shell": {
       "unreadBadge_one": "{{count}} unread channel",
       "unreadBadge_other": "{{count}} unread channels"

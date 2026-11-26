@@ -1,16 +1,25 @@
-// CONTRACT (owner: channel agent). The main pane for one channel, or one of its threads.
+// The main pane for one channel: Slack's header and tabs, with its threads in a flyout beside it.
 import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { useBotGroups } from '@/lib/bot-group-list'
 import { hasListedLocalBotGroups } from '@/lib/bot-group-catalog-snapshot'
+import type { BotGroup } from '../../../../shared/bots/bot-group'
+import type { EcholChannelSummary } from '../../../../shared/echol/echol-types'
+import { EcholCanvas, useEcholCanvasAvailable } from './EcholCanvas'
 import { EcholChannelHeader } from './EcholChannelHeader'
 import { EcholChannelRoom } from './EcholChannelRoom'
 import { EcholChannelSettingsDialog } from './EcholChannelSettingsDialog'
 import { EcholChannelThreads } from './EcholChannelThreads'
-import { openEchol } from './echol-navigation'
-import { useEcholChannel } from './use-echol-channels'
+import { EcholDetailsDialog, type EcholDetailsSection } from './EcholDetailsDialog'
+import { EcholOwnerProfileDialog } from './EcholOwnerProfileDialog'
 import { EcholPinnedPanel } from './EcholPinnedPanel'
+import { useEcholChannelTab } from './echol-header-memory'
+import { useEcholRoster } from './echol-header-roster'
+import { openEchol } from './echol-navigation'
+import { useEcholPins } from './echol-pins-store'
+import { useEcholChannel } from './use-echol-channels'
 
 function EcholChannelNotice({
   text,
@@ -43,9 +52,6 @@ export function EcholChannelView({
   const groups = useBotGroups()
   // The channel list can lag the group list; the group alone is enough to draw the room.
   const group = channel?.group ?? groups.find((candidate) => candidate.id === channelId)
-  const [threadsOpen, setThreadsOpen] = useState(threadId !== null)
-  const [pinsOpen, setPinsOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
   if (!group) {
     return hasListedLocalBotGroups() ? (
       <EcholChannelNotice
@@ -56,8 +62,49 @@ export function EcholChannelView({
       <EcholChannelNotice text={t('echol.channel.loadingChannel', 'Loading channel…')} />
     )
   }
+  return (
+    <EcholChannelLayout channelId={channelId} threadId={threadId} channel={channel} group={group} />
+  )
+}
+
+function EcholChannelLayout({
+  channelId,
+  threadId,
+  channel,
+  group
+}: {
+  channelId: string
+  threadId: string | null
+  channel: EcholChannelSummary | null
+  group: BotGroup
+}): React.JSX.Element {
   const name = channel?.name ?? group.name
-  const thread = threadId === null ? null : group.threads?.find((entry) => entry.id === threadId)
+  const roster = useEcholRoster(group)
+  const pinCount = useEcholPins(channelId).length
+  const canvasAvailable = useEcholCanvasAvailable(channelId)
+  const [savedTab, setTab] = useEcholChannelTab(channelId)
+  const tab = savedTab === 'canvas' && !canvasAvailable ? 'messages' : savedTab
+  const [threadsOpen, setThreadsOpen] = useState(threadId !== null)
+  // A thread opened from anywhere (switcher, alerts, a pin) shows in the flyout.
+  const flyoutOpen = threadsOpen || threadId !== null
+  const [details, setDetails] = useState<EcholDetailsSection | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const closeFlyout = () => {
+    setThreadsOpen(false)
+    if (threadId !== null) {
+      openEchol(channelId)
+    }
+  }
+  const openSettings = () => {
+    setDetails(null)
+    setSettingsOpen(true)
+  }
+  const openThread = (id: string) => {
+    setDetails(null)
+    setThreadsOpen(true)
+    openEchol(channelId, id)
+  }
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-background">
       <EcholChannelHeader
@@ -65,61 +112,67 @@ export function EcholChannelView({
         name={name}
         topic={channel?.topic ?? null}
         group={group}
-        threadTitle={
-          thread ? (thread.title ?? t('echol.channel.untitledThread', 'New thread')) : null
-        }
-        threadsOpen={threadsOpen}
-        onToggleThreads={() => {
-          setThreadsOpen(!threadsOpen)
-          setPinsOpen(false)
-        }}
-        pinsOpen={pinsOpen}
-        onPinsOpenChange={(open) => {
-          setPinsOpen(open)
-          if (open) {
-            setThreadsOpen(false)
-          }
-        }}
-        onOpenSettings={() => setSettingsOpen(true)}
+        channel={channel}
+        roster={roster}
+        canvasAvailable={canvasAvailable}
+        pinCount={pinCount}
+        tab={tab}
+        onTabChange={setTab}
+        threadsOpen={flyoutOpen}
+        onToggleThreads={() => (flyoutOpen ? closeFlyout() : setThreadsOpen(true))}
+        onOpenDetails={setDetails}
+        onOpenSettings={openSettings}
+        onOpenProfile={() => setProfileOpen(true)}
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {thread === undefined ? (
-            <EcholChannelNotice
-              text={t('echol.channel.threadGone', 'This thread is no longer in the channel.')}
-              action={{
-                label: t('echol.channel.backToChannel', 'Back to #{{name}}', { name }),
-                run: () => openEchol(channelId)
-              }}
-            />
-          ) : (
+          {/* Kept mounted so the room keeps its transcript and scroll across tabs. */}
+          <div className={cn('flex min-h-0 flex-1 flex-col', tab !== 'messages' && 'hidden')}>
             <EcholChannelRoom
-              // A room's transcript, sessions and scroll belong to it alone.
-              key={`${group.id}:${thread?.id ?? ''}`}
+              key={group.id}
               channelId={channelId}
               channelName={name}
               roomGroup={group}
-              threadId={thread?.id}
+              threadId={undefined}
               channelLatestAt={channel?.latest?.at ?? group.latest?.at ?? null}
             />
-          )}
+          </div>
+          {tab === 'canvas' ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <EcholCanvas channelId={channelId} />
+            </div>
+          ) : null}
+          {tab === 'pins' ? (
+            <EcholPinnedPanel channelId={channelId} onOpenThread={openThread} />
+          ) : null}
         </div>
-        {threadsOpen ? (
+        {flyoutOpen ? (
           <EcholChannelThreads
             channelId={channelId}
             group={group}
             name={name}
-            threadId={thread?.id ?? null}
-            onClose={() => setThreadsOpen(false)}
+            threadId={threadId}
+            onClose={closeFlyout}
           />
         ) : null}
-        {pinsOpen ? <EcholPinnedPanel channelId={channelId} /> : null}
       </div>
+      <EcholDetailsDialog
+        section={details}
+        onSectionChange={setDetails}
+        name={name}
+        group={group}
+        channel={channel}
+        roster={roster}
+        onClose={() => setDetails(null)}
+        onOpenSettings={openSettings}
+        onOpenThread={openThread}
+      />
       <EcholChannelSettingsDialog
         channelId={channelId}
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
       />
+      <EcholOwnerProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
     </div>
   )
 }

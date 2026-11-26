@@ -5,7 +5,6 @@ import { mascotAvatar } from '../../../../shared/bot-avatar'
 import type { Bot } from '../../../../shared/bot-types'
 import type { EcholPin } from '../../../../shared/echol/echol-pins'
 import { EcholPinnedPanel } from './EcholPinnedPanel'
-import { EcholPinsButton } from './EcholPinsButton'
 
 const scout: Bot = {
   id: 'bot-scout',
@@ -64,20 +63,17 @@ function withPins(next: EcholPin[]): () => void {
 }
 
 export const pinned = defineFixture({
-  width: 340,
+  width: 760,
   setup: withPins(pins),
   render: () => (
     <div className="flex h-[420px] flex-col">
-      <div className="flex justify-end p-1">
-        <EcholPinsButton channelId="c1" open onOpenChange={() => {}} />
-      </div>
-      <EcholPinnedPanel channelId="c1" onJump={() => {}} />
+      <EcholPinnedPanel channelId="c1" onOpenThread={() => {}} />
     </div>
   )
 })
 
 export const empty = defineFixture({
-  width: 340,
+  width: 760,
   setup: withPins([]),
   render: () => (
     <div className="flex h-[200px] flex-col">
