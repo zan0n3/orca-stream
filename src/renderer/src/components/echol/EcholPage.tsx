@@ -3,12 +3,20 @@ import { Hash } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { useSidebarResize } from '@/hooks/useSidebarResize'
 import { EcholChannelView } from './EcholChannelView'
 import { EcholCreateChannelDialog } from './EcholCreateChannelDialog'
+import { EcholOwnerProfileDialog } from './EcholOwnerProfileDialog'
 import { EcholShellSidebar } from './EcholShellSidebar'
+import { EcholSidebarResizeHandle } from './EcholSidebarResizeHandle'
 import { orderEcholChannels } from './echol-shell-channel-order'
 import { openEchol, useEcholSelection } from './echol-navigation'
 import { useEcholChannels } from './use-echol-channels'
+import {
+  ECHOL_SIDEBAR_MAX_WIDTH,
+  ECHOL_SIDEBAR_MIN_WIDTH,
+  useEcholSidebarWidth
+} from './echol-sidebar-layout-storage'
 
 function EcholShellEmptyState({ onCreate }: { onCreate: () => void }): React.JSX.Element {
   const t = useTranslate()
@@ -33,12 +41,23 @@ function EcholShellEmptyState({ onCreate }: { onCreate: () => void }): React.JSX
   )
 }
 
-/** Echol: Slack-style channels over bot groups, with the bots beside them. */
+/** Echol: Slack-style channels over bot groups, with the bots beside them: a resizable sidebar
+ *  on the sidebar surface, and the channel filling the rest. */
 export default function EcholPage(): React.JSX.Element {
   const t = useTranslate()
   const { channels, ready } = useEcholChannels()
   const selection = useEcholSelection()
   const [creating, setCreating] = useState(false)
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [sidebarWidth, setSidebarWidth] = useEcholSidebarWidth()
+  const { containerRef, isResizing, onResizeStart } = useSidebarResize<HTMLElement>({
+    isOpen: true,
+    width: sidebarWidth,
+    minWidth: ECHOL_SIDEBAR_MIN_WIDTH,
+    maxWidth: ECHOL_SIDEBAR_MAX_WIDTH,
+    deltaSign: 1,
+    setWidth: setSidebarWidth
+  })
   const ordered = useMemo(() => orderEcholChannels(channels), [channels])
 
   // A deleted channel's id falls through to the first channel, like opening the page fresh.
@@ -53,11 +72,20 @@ export default function EcholPage(): React.JSX.Element {
       aria-label={t('echol.shell.title', 'Echol')}
       className="relative flex h-full min-h-0 flex-1 bg-background text-foreground"
     >
-      <EcholShellSidebar
-        channels={ordered}
-        selectedChannelId={channelId}
-        onAddChannel={() => setCreating(true)}
-      />
+      <aside
+        ref={containerRef}
+        aria-label={t('echol.sidebar.label', 'Channels and direct messages')}
+        className="relative flex min-h-0 shrink-0 flex-col border-r border-worktree-sidebar-border bg-worktree-sidebar"
+        style={{ width: sidebarWidth }}
+      >
+        <EcholShellSidebar
+          channels={ordered}
+          selectedChannelId={channelId}
+          onAddChannel={() => setCreating(true)}
+          onEditProfile={() => setEditingProfile(true)}
+        />
+        <EcholSidebarResizeHandle resizing={isResizing} onResizeStart={onResizeStart} />
+      </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {channelId ? (
           <EcholChannelView key={channelId} channelId={channelId} threadId={threadId} />
@@ -77,6 +105,7 @@ export default function EcholPage(): React.JSX.Element {
           openEchol(id)
         }}
       />
+      <EcholOwnerProfileDialog open={editingProfile} onOpenChange={setEditingProfile} />
     </main>
   )
 }

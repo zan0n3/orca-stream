@@ -31396,8 +31396,6 @@
       "title": "Echol",
       "search": "Search Echol",
       "channels": "Channels",
-      "bots": "Bots",
-      "addChannel": "Add channel",
       "starred": "Starred",
       "unread": "Unread",
       "unreadBadge_one": "{{count}} unread channel",
@@ -31405,6 +31403,21 @@
       "emptyTitle": "No channels yet",
       "emptyDescription": "A channel is a group chat with your bots. Bring the bots you want in, then ask away.",
       "createFirstChannel": "Create your first channel"
+    },
+    "sidebar": {
+      "label": "Channels and direct messages",
+      "editProfile": "Edit your profile",
+      "createChannel": "Create a channel",
+      "jumpTo": "Jump to…",
+      "newMessage": "New message",
+      "addChannels": "Add channels",
+      "directMessages": "Direct messages",
+      "mentioned": "Mentions you",
+      "presenceWorking": "Working",
+      "presenceNeedsYou": "Needs you",
+      "presenceIdle": "Idle",
+      "presenceOffline": "Disconnected",
+      "resize": "Resize sidebar"
     },
     "data": {
       "bots": "Bots",

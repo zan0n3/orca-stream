@@ -1,13 +1,12 @@
 import React from 'react'
-import { Hash } from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useBotsEnabled } from '@/lib/bot-catalog'
 import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
-import { SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME } from '@/components/sidebar/chrome/sidebar-nav-controls'
 import { useEcholUnreadCount } from './echol-unread'
 import { openEchol } from './echol-navigation'
+import { EcholAppIcon } from './EcholSidebarAppIcon'
 
 /** Echol's row in the workspace list's nav, for when the app rail (which carries it otherwise) is off. */
 export function EcholShellSidebarNavRow(): React.JSX.Element | null {
@@ -32,10 +31,7 @@ export function EcholShellSidebarNavRow(): React.JSX.Element | null {
           : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
       )}
     >
-      <Hash
-        className={cn('size-4 shrink-0', !active && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME)}
-        strokeWidth={active ? 2.25 : 1.75}
-      />
+      <EcholAppIcon size={16} className={cn(!active && 'opacity-80')} />
       <span className="flex-1">{t('echol.shell.title', 'Echol')}</span>
       {unread > 0 ? (
         <span
