@@ -1,0 +1,37 @@
+/* A bot chat with a board: the chat keeps its column (and 88px of gutters) on the left, and the
+   board fills the room this leaves on the right. Set only while the board is mounted. */
+[data-native-chat-root]:has(> [data-bot-board-layout]) {
+  position: relative;
+}
+
+[data-native-chat-root]:has(> [data-bot-board-layout='46rem']) {
+  padding-right: calc(100% - 46rem - 88px);
+}
+
+[data-native-chat-root]:has(> [data-bot-board-layout='60rem']) {
+  padding-right: calc(100% - 60rem - 88px);
+}
+
+/* A full-width chat has no column to keep: the two share the pane. */
+[data-native-chat-root]:has(> [data-bot-board-layout='none']) {
+  padding-right: 50%;
+}
+
+[data-bot-board-layout] {
+  position: absolute;
+  top: max(48px, calc(var(--spacing) * 10));
+  right: 12px;
+  bottom: 12px;
+}
+
+[data-bot-board-layout='46rem'] {
+  left: calc(46rem + 88px);
+}
+
+[data-bot-board-layout='60rem'] {
+  left: calc(60rem + 88px);
+}
+
+[data-bot-board-layout='none'] {
+  left: 50%;
+}

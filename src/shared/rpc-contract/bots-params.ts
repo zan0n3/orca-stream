@@ -294,6 +294,7 @@ export type BotHostUpdates = BotUpdateParams['updates'] &
   }
 export type BotDeleteParams = z.infer<typeof BotDelete>
 export { BotAvatarRead, BotAvatarUpload, type BotAvatarUploadParams } from './bot-avatar-params'
+export { BotBoardAct, BotBoardRead } from './bot-board-params'
 export type BotSessionStartParams = z.infer<typeof BotSessionStart>
 /** A run that couldn't start, sent again from its card in that chat. */
 export const BotRunSendAgainParams = BotChat.extend({
