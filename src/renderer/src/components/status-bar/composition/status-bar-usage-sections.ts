@@ -27,8 +27,9 @@ export function getStatusBarUsageSections(
     return []
   }
   if (mode === 'compact') {
-    // Why 'all': the status bar keeps its original headline, Fable included.
-    const headline = getUsageHeadlineSection(p, t, 'all')
+    // Why primary first: a spent Fable window must not hide the plan's own 5h/weekly usage.
+    const headline =
+      getUsageHeadlineSection(p, t, 'primary') ?? getUsageHeadlineSection(p, t, 'all')
     if (!headline) {
       return []
     }
