@@ -24,28 +24,39 @@ import { EcholDataChannelFields, useEcholDraftProblemText } from './EcholDataCha
 export function EcholCreateChannelDialog({
   open,
   onOpenChange,
-  onCreated
+  onCreated,
+  initialName
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (channelId: string) => void
+  /** Prefills the name, e.g. from the quick switcher's "Create channel" row. */
+  initialName?: string
 }): React.JSX.Element | null {
   if (!open) {
     return null
   }
   // Mounted only while open, so every opening starts from a blank draft.
-  return <EcholCreateChannelForm onOpenChange={onOpenChange} onCreated={onCreated} />
+  return (
+    <EcholCreateChannelForm
+      onOpenChange={onOpenChange}
+      onCreated={onCreated}
+      initialName={initialName}
+    />
+  )
 }
 
 function EcholCreateChannelForm({
   onOpenChange,
-  onCreated
+  onCreated,
+  initialName
 }: {
   onOpenChange: (open: boolean) => void
   onCreated: (channelId: string) => void
+  initialName?: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const draft = useEcholChannelDraft()
+  const draft = useEcholChannelDraft(undefined, null, initialName)
   const problemText = useEcholDraftProblemText()
   const [busy, setBusy] = useState(false)
   const [submitted, setSubmitted] = useState(false)

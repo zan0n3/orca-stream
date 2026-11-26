@@ -11,16 +11,21 @@ export function EcholKeyboardLayer(): React.JSX.Element {
   useEcholSwitcherChords()
   const open = useEcholQuickSwitcherOpen()
   const [creating, setCreating] = useState(false)
+  const [createName, setCreateName] = useState('')
   return (
     <>
       <EcholQuickSwitcher
         open={open}
         onOpenChange={setEcholQuickSwitcherOpen}
-        onCreateChannel={() => setCreating(true)}
+        onCreateChannel={(name) => {
+          setCreateName(name)
+          setCreating(true)
+        }}
       />
       <EcholCreateChannelDialog
         open={creating}
         onOpenChange={setCreating}
+        initialName={createName}
         onCreated={(channelId) => {
           setCreating(false)
           rememberEcholSwitcherPick(echolSwitcherChannelKey(channelId))

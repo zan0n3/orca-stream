@@ -41,7 +41,11 @@ function replyChoiceOf(group: BotGroup | undefined): EcholReplyChoice {
   return group ? group.replyMode.kind : 'bot'
 }
 
-export function useEcholChannelDraft(group?: BotGroup, savedTopic?: string | null) {
+export function useEcholChannelDraft(
+  group?: BotGroup,
+  savedTopic?: string | null,
+  initialName?: string
+) {
   const listedBots = useBots()
   const groups = useBotGroups()
   // As the members dialog: a room here may hold paired computers' bots; one elsewhere only its own.
@@ -55,7 +59,7 @@ export function useEcholChannelDraft(group?: BotGroup, savedTopic?: string | nul
     [bots]
   )
   const savedKeys = useMemo(() => (group ? groupMemberKeys(group) : []), [group])
-  const [name, setNameText] = useState(group?.name ?? '')
+  const [name, setNameText] = useState(group?.name ?? typedEcholChannelName(initialName ?? ''))
   const [topic, setTopic] = useState(savedTopic ?? '')
   const [selected, setSelected] = useState<string[]>(savedKeys)
   const [reply, setReply] = useState<EcholReplyChoice>(replyChoiceOf(group))
