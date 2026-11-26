@@ -20,6 +20,7 @@ export type EcholChannelTimelineRow =
     }
   | { kind: 'turn'; key: string; turn: BotGroupTurn }
   | { kind: 'remote'; key: string; ask: BotGroupRemoteAsk }
+  | { kind: 'new'; key: string }
 
 /** Lines by one author closer together than this share one header. */
 const GROUP_WINDOW_MS = 5 * 60_000
@@ -99,4 +100,57 @@ export function echolChannelLatestAt(rows: readonly EcholChannelTimelineRow[]): 
     }
   }
   return latest
+}
+
+/** Puts the "New" line before the first bot line newer than `lastReadAt` (the owner's own lines are
+ *  never news). The line after it starts its own header, as after any divider. */
+export function echolChannelWithNewLine(
+  rows: readonly EcholChannelTimelineRow[],
+  lastReadAt: number | null
+): readonly EcholChannelTimelineRow[] {
+  if (lastReadAt === null) {
+    return rows
+  }
+  const index = rows.findIndex((row) =>
+    row.kind === 'reply'
+      ? row.reply.at > lastReadAt
+      : row.kind === 'peer' && row.message.createdAt > lastReadAt
+  )
+  if (index === -1) {
+    return rows
+  }
+  const first = rows[index]
+  return [
+    ...rows.slice(0, index),
+    { kind: 'new', key: 'echol-new-line' },
+    first.kind === 'reply' ? { ...first, continued: false } : first,
+    ...rows.slice(index + 1)
+  ]
+}
+
+export type EcholChannelDaySection = {
+  key: string
+  /** The day's first moment shown, or null for lines before any day rule. */
+  at: number | null
+  rows: EcholChannelTimelineRow[]
+}
+
+/** Splits lines at their day rules, so each day's label can stick while its lines scroll by. */
+export function echolChannelDaySections(
+  rows: readonly EcholChannelTimelineRow[]
+): EcholChannelDaySection[] {
+  const sections: EcholChannelDaySection[] = []
+  for (const row of rows) {
+    if (row.kind === 'day') {
+      sections.push({ key: row.key, at: row.at, rows: [] })
+      continue
+    }
+    const current = sections.at(-1)
+    if (current) {
+      current.rows.push(row)
+    } else {
+      sections.push({ key: 'echol-day-none', at: null, rows: [row] })
+    }
+  }
+  return sections
 }
