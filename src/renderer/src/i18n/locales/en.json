@@ -31464,8 +31464,6 @@
       "gone": "This channel no longer exists.",
       "backToEchol": "Back to Echol",
       "threadGone": "This thread is no longer in the channel.",
-      "backToChannel": "Back to #{{name}}",
-      "membersAndSettings": "Members and settings",
       "replyModeLabel": "Replies: {{mode}}",
       "replyModeAll": "Everyone answers",
       "replyModeMentions": "Only @mentioned bots answer",
@@ -31473,7 +31471,6 @@
       "replyModeOneBot": "One bot answers",
       "threads": "Threads",
       "closeThreads": "Close threads",
-      "mainRoom": "Channel",
       "noThreads": "No threads yet. A thread starts every bot on a fresh session.",
       "untitledThread": "New thread",
       "newThread": "New thread",
@@ -31490,11 +31487,9 @@
       "pin": "Pin",
       "unpin": "Unpin",
       "title": "Pinned",
-      "toggleLabel": "Pinned messages: {{count}}",
       "empty": "Pin a bot's answer to keep it here.",
       "copy": "Copy",
-      "copied": "Copied",
-      "jump": "Jump"
+      "copied": "Copied"
     },
     "switcher": {
       "title": "Jump to",
@@ -31522,6 +31517,51 @@
           "jumpTo": "jump to"
         }
       }
+    },
+    "header": {
+      "membersCount": "Members: {{count}}",
+      "viewMembers": "View all members",
+      "more": "More channel actions",
+      "openDetails": "Channel details",
+      "openThreads": "Threads",
+      "openSettings": "Channel settings…",
+      "mute": "Mute channel",
+      "unmute": "Unmute channel",
+      "editProfile": "Edit your profile…",
+      "star": "Star channel",
+      "unstar": "Remove from starred",
+      "detailsFor": "Details for #{{name}}",
+      "tabMessages": "Messages",
+      "tabCanvas": "Canvas",
+      "tabPins": "Pins",
+      "pinOpenThread": "Open thread",
+      "detailsAbout": "About",
+      "detailsMembers": "Members",
+      "detailsSettings": "Settings",
+      "topic": "Topic",
+      "edit": "Edit",
+      "noTopic": "No topic yet. Add one so the channel says what it is for.",
+      "created": "Created",
+      "threadCount_one": "{{count}} thread",
+      "threadCount_other": "{{count}} threads",
+      "addBots": "Add bots",
+      "noMembers": "No bots in this channel yet.",
+      "onComputer": "on {{computer}}",
+      "replies": "Who answers",
+      "thread": "Thread",
+      "allThreads": "All threads",
+      "resizeThreads": "Resize thread pane"
+    },
+    "owner": {
+      "defaultName": "You",
+      "title": "Your profile",
+      "description": "How your messages look in Echol channels.",
+      "upload": "Upload picture…",
+      "remove": "Remove picture",
+      "nameLabel": "Display name",
+      "save": "Save",
+      "pictureUnreadable": "That picture could not be used. Try a PNG or JPEG.",
+      "saveFailed": "Your profile was not saved."
     }
   }
 }

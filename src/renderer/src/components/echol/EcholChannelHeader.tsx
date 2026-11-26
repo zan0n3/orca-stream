@@ -1,51 +1,29 @@
-import { AtSign, ChevronRight, MessagesSquare, Settings2, UserRound, Users } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/i18n/use-translate'
-import { useBots } from '@/lib/bot-catalog'
+// Slack's channel header: `# name ▾` and topic, members, reply mode, star and more; then the tab row.
+import {
+  ChevronDown,
+  FileText,
+  Hash,
+  MessageSquareText,
+  MessagesSquare,
+  Pin,
+  Star
+} from 'lucide-react'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toggle } from '@/components/ui/toggle'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useTranslate } from '@/i18n/use-translate'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
-import { BotGroupFaceCluster } from '../bots/BotGroupFaceCluster'
-import { openEchol } from './echol-navigation'
-import { EcholPinsButton } from './EcholPinsButton'
+import type { EcholChannelSummary } from '../../../../shared/echol/echol-types'
+import type { EcholDetailsSection } from './EcholDetailsDialog'
+import type { EcholChannelTab } from './echol-header-memory'
+import type { EcholRosterMember } from './echol-header-roster'
+import { EcholHeaderMembersButton } from './EcholHeaderMembersButton'
+import { EcholHeaderMenu } from './EcholHeaderMenu'
+import { EcholHeaderReplyMode } from './EcholHeaderReplyMode'
+import { updateEcholChannelMeta } from './use-echol-channels'
 
-/** Who answers the owner's posts, as the group's reply mode says. */
-function EcholChannelReplyMode({
-  group,
-  onOpenSettings
-}: {
-  group: BotGroup
-  onOpenSettings: () => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const bots = useBots()
-  const mode = group.replyMode
-  const only =
-    mode.kind === 'bot'
-      ? bots.find((bot) => bot.id === mode.botId && bot.hostId === group.hostId)?.name
-      : undefined
-  const [Icon, label] =
-    mode.kind === 'all'
-      ? [Users, t('echol.channel.replyModeAll', 'Everyone answers')]
-      : mode.kind === 'mentions'
-        ? [AtSign, t('echol.channel.replyModeMentions', 'Only @mentioned bots answer')]
-        : [
-            UserRound,
-            only
-              ? t('echol.channel.replyModeBot', 'Only {{name}} answers', { name: only })
-              : t('echol.channel.replyModeOneBot', 'One bot answers')
-          ]
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      className="max-w-56"
-      onClick={onOpenSettings}
-      aria-label={t('echol.channel.replyModeLabel', 'Replies: {{mode}}', { mode: label })}
-    >
-      <Icon className="size-3.5 text-muted-foreground" />
-      <span className="truncate text-muted-foreground">{label}</span>
-    </Button>
-  )
+function isChannelTab(value: string): value is EcholChannelTab {
+  return value === 'messages' || value === 'canvas' || value === 'pins'
 }
 
 export function EcholChannelHeader({
@@ -53,72 +31,147 @@ export function EcholChannelHeader({
   name,
   topic,
   group,
-  threadTitle,
+  channel,
+  roster,
+  canvasAvailable,
+  pinCount,
+  tab,
+  onTabChange,
   threadsOpen,
   onToggleThreads,
-  pinsOpen,
-  onPinsOpenChange,
-  onOpenSettings
+  onOpenDetails,
+  onOpenSettings,
+  onOpenProfile
 }: {
   channelId: string
   name: string
   topic: string | null
   group: BotGroup
-  /** Set while a thread is shown. */
-  threadTitle: string | null
+  /** Null while the channel list has not caught up with the group. */
+  channel: EcholChannelSummary | null
+  roster: readonly EcholRosterMember[]
+  canvasAvailable: boolean
+  pinCount: number
+  tab: EcholChannelTab
+  onTabChange: (tab: EcholChannelTab) => void
   threadsOpen: boolean
   onToggleThreads: () => void
-  pinsOpen: boolean
-  onPinsOpenChange: (open: boolean) => void
+  onOpenDetails: (section: EcholDetailsSection) => void
   onOpenSettings: () => void
+  onOpenProfile: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const bots = useBots()
-  const members = bots.filter(
-    (bot) => bot.hostId === group.hostId && group.members.some((member) => member.botId === bot.id)
-  )
+  const starLabel = channel?.starred
+    ? t('echol.header.unstar', 'Remove from starred')
+    : t('echol.header.star', 'Star channel')
+  const threadsLabel = t('echol.channel.threads', 'Threads')
   return (
-    <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-border px-4 py-2">
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-1 text-sm">
-          {threadTitle !== null ? (
-            <>
-              <button
-                type="button"
-                className="shrink-0 rounded-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                onClick={() => openEchol(channelId)}
+    <header className="shrink-0 border-b border-border">
+      <div className="flex h-12 min-w-0 items-center gap-2 pr-3 pl-2">
+        <button
+          type="button"
+          className="flex h-8 min-w-0 shrink items-center gap-1 rounded-md px-2 text-base font-semibold text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          aria-label={t('echol.header.detailsFor', 'Details for #{{name}}', { name })}
+          onClick={() => onOpenDetails('about')}
+        >
+          <Hash className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate">{name}</span>
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+        </button>
+        {topic ? (
+          <>
+            <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
+            <button
+              type="button"
+              className="min-w-0 flex-1 truncate rounded-sm text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              title={topic}
+              onClick={() => onOpenDetails('about')}
+            >
+              {topic}
+            </button>
+          </>
+        ) : (
+          <span className="flex-1" />
+        )}
+        <div className="flex shrink-0 items-center gap-1">
+          <EcholHeaderMembersButton roster={roster} onOpen={() => onOpenDetails('members')} />
+          <EcholHeaderReplyMode group={group} onOpenSettings={onOpenSettings} />
+          {channel ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Toggle
+                  size="sm"
+                  aria-label={starLabel}
+                  pressed={channel.starred}
+                  onPressedChange={(starred) => updateEcholChannelMeta(channelId, { starred })}
+                >
+                  <Star className={channel.starred ? 'size-4 fill-current' : 'size-4'} />
+                </Toggle>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={4}>
+                {starLabel}
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Toggle
+                size="sm"
+                aria-label={threadsLabel}
+                pressed={threadsOpen}
+                onPressedChange={onToggleThreads}
               >
-                # {name}
-              </button>
-              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate font-semibold text-foreground">{threadTitle}</span>
-            </>
-          ) : (
-            <h1 className="truncate font-semibold text-foreground"># {name}</h1>
-          )}
+                <MessagesSquare className="size-4" />
+              </Toggle>
+            </TooltipTrigger>
+            <TooltipContent side="top" sideOffset={4}>
+              {threadsLabel}
+            </TooltipContent>
+          </Tooltip>
+          <EcholHeaderMenu
+            muted={channel ? channel.muted : null}
+            onOpenDetails={() => onOpenDetails('about')}
+            onOpenSettings={onOpenSettings}
+            onToggleMuted={() => updateEcholChannelMeta(channelId, { muted: !channel?.muted })}
+            onOpenThreads={() => {
+              if (!threadsOpen) {
+                onToggleThreads()
+              }
+            }}
+            onOpenProfile={onOpenProfile}
+          />
         </div>
-        {topic ? <p className="truncate text-xs text-muted-foreground">{topic}</p> : null}
       </div>
-      <EcholChannelReplyMode group={group} onOpenSettings={onOpenSettings} />
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onOpenSettings}
-        aria-label={t('echol.channel.membersAndSettings', 'Members and settings')}
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          if (isChannelTab(value)) {
+            onTabChange(value)
+          }
+        }}
       >
-        <BotGroupFaceCluster members={members} compact />
-        <span className="tabular-nums text-muted-foreground">{members.length}</span>
-        <Settings2 className="size-4 text-muted-foreground" />
-      </Button>
-      <EcholPinsButton channelId={channelId} open={pinsOpen} onOpenChange={onPinsOpenChange} />
-      <Toggle
-        size="sm"
-        aria-label={t('echol.channel.threads', 'Threads')}
-        pressed={threadsOpen}
-        onPressedChange={onToggleThreads}
-      >
-        <MessagesSquare className="size-4" />
-      </Toggle>
+        <div className="flex h-8 items-end gap-3 px-4">
+          <TabsList variant="line" size="sm">
+            <TabsTrigger value="messages">
+              <MessageSquareText className="size-3.5" />
+              {t('echol.header.tabMessages', 'Messages')}
+            </TabsTrigger>
+            {canvasAvailable ? (
+              <TabsTrigger value="canvas">
+                <FileText className="size-3.5" />
+                {t('echol.header.tabCanvas', 'Canvas')}
+              </TabsTrigger>
+            ) : null}
+            <TabsTrigger value="pins">
+              <Pin className="size-3.5" />
+              {t('echol.header.tabPins', 'Pins')}
+              {pinCount > 0 ? (
+                <span className="text-muted-foreground tabular-nums">{pinCount}</span>
+              ) : null}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+      </Tabs>
     </header>
   )
 }
