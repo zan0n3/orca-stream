@@ -1,14 +1,14 @@
 import React from 'react'
-import { Hash } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useEcholUnreadCount } from './echol-unread'
+import { EcholAppIcon } from './EcholSidebarAppIcon'
 
-/** Echol's rail glyph, with the unread-channel count over its corner. */
+/** Echol's rail picture, with the unread-channel count over its corner. */
 export function EcholShellRailIcon({
-  size,
-  strokeWidth
+  size
 }: {
   size: number
+  /** The rail's lucide stroke; a picture has none. */
   strokeWidth?: number
 }): React.JSX.Element {
   const t = useTranslate()
@@ -16,7 +16,7 @@ export function EcholShellRailIcon({
   const unread = useEcholUnreadCount()
   return (
     <span className="relative flex items-center justify-center">
-      <Hash size={size} strokeWidth={strokeWidth} aria-hidden />
+      <EcholAppIcon size={size} />
       {unread > 0 ? (
         <span
           role="status"
