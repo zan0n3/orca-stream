@@ -135,6 +135,7 @@ function EcholChannelLayout({
               roomGroup={group}
               threadId={undefined}
               channelLatestAt={channel?.latest?.at ?? group.latest?.at ?? null}
+              ownsInput={threadId === null}
             />
           </div>
           {tab === 'canvas' ? (

@@ -31590,7 +31590,8 @@
       "inlineCode": "Code",
       "codeBlock": "Code block",
       "emoji": "Emoji",
-      "mention": "Mention a bot"
+      "mention": "Mention a bot",
+      "threadPlaceholder": "Reply in thread…"
     },
     "header": {
       "membersCount": "Members: {{count}}",

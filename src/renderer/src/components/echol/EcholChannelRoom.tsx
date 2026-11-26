@@ -31,7 +31,8 @@ export function EcholChannelRoom({
   roomGroup,
   threadId,
   channelName,
-  channelLatestAt
+  channelLatestAt,
+  ownsInput = true
 }: {
   channelId: string
   channelName: string
@@ -40,6 +41,8 @@ export function EcholChannelRoom({
   threadId: string | undefined
   /** The channel's newest post as listed, which may be past the loaded page. */
   channelLatestAt: number | null
+  /** False for the channel while a thread is open beside it, so one room owns input and find. */
+  ownsInput?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   // Echol is a page, not a tab: one stable id per room scopes its chat surface and file links.
@@ -119,9 +122,12 @@ export function EcholChannelRoom({
     () =>
       baseComposerRoom && {
         ...baseComposerRoom,
-        placeholder: t('echol.composer.placeholder', 'Message #{{name}}', { name: channelName })
+        placeholder:
+          threadId === undefined
+            ? t('echol.composer.placeholder', 'Message #{{name}}', { name: channelName })
+            : t('echol.composer.threadPlaceholder', 'Reply in thread…')
       },
-    [baseComposerRoom, channelName, t]
+    [baseComposerRoom, channelName, threadId, t]
   )
 
   const roomLinkContext = roomContext?.fileLinkContext ?? null
@@ -130,7 +136,7 @@ export function EcholChannelRoom({
     tabId,
     sessionId: `bot-group:${room.roomId}`,
     isVisible: true,
-    isFocusedGroup: true,
+    isFocusedGroup: ownsInput,
     composerRef,
     transcriptRef,
     fileLinkContext: roomLinkContext,
