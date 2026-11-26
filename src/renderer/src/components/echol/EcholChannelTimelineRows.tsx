@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { ListTree, Reply } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   botGroupOwnerMessageBlocks,
@@ -19,10 +18,16 @@ import { NativeChatImageAttachments } from '../native-chat/media/images/NativeCh
 import { MessageRow } from '../native-chat/messages/rows/NativeChatMessageRow'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { NativeChatMessage } from '../../../../shared/native-chat/native-chat-types'
-import { EcholChannelDayRule, EcholChannelLine, EcholChannelOwnerAvatar } from './EcholChannelLine'
-import type { EcholChannelTimelineRow } from './echol-channel-timeline'
+import { EcholChannelDaySection, EcholChannelLine, EcholChannelNewLine } from './EcholChannelLine'
+import {
+  echolChannelDaySections,
+  echolChannelWithNewLine,
+  type EcholChannelTimelineRow
+} from './echol-channel-timeline'
 import type { EcholChannelRoomState } from './use-echol-channel-room'
-import { EcholPinButton } from './EcholPinButton'
+import { useEcholOwner } from './echol-owner'
+import { EcholMessageOwnerAvatar } from './EcholMessageOwnerAvatar'
+import { EcholMessageToolbar } from './EcholMessageToolbar'
 
 /** The owner's post as a chat message, for the rows that draw an automation's run. */
 export function echolChannelOwnerMessage(message: BotGroupMessage): NativeChatMessage {
@@ -53,7 +58,8 @@ export function EcholChannelTimelineRows({
   room,
   scrollMessageToTop,
   roomLinks,
-  tabId
+  tabId,
+  unreadAfter
 }: {
   channelId: string
   threadId: string | undefined
@@ -65,8 +71,12 @@ export function EcholChannelTimelineRows({
   scrollMessageToTop: (element: HTMLElement) => void
   roomLinks: BotGroupRoomLinks
   tabId: string
+  /** The channel's read mark when it was opened: the "New" line goes before the first later line. */
+  unreadAfter: number | null
 }): React.JSX.Element {
   const t = useTranslate()
+  const owner = useEcholOwner()
+  const ownerName = owner.name.trim() || t('echol.channel.you', 'You')
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = (operationId: string) =>
     setOpened((current) => {
@@ -95,29 +105,44 @@ export function EcholChannelTimelineRows({
   const draw = (row: EcholChannelTimelineRow): React.ReactNode => {
     switch (row.kind) {
       case 'day':
-        return <EcholChannelDayRule at={row.at} />
+        return null
+      case 'new':
+        return <EcholChannelNewLine />
       case 'peer':
         return (
-          <div className="py-1">
+          <div className="px-5 py-1">
             <BotGroupPeerRequestLine message={row.message} />
           </div>
         )
       case 'remote':
         return (
-          <div className="px-2 py-2">
+          <div className="px-5 py-2">
             <BotGroupRemoteAsk ask={row.ask} />
           </div>
         )
       case 'turn':
-        return <div className="px-2 py-2">{turnCard(row.turn)}</div>
+        return <div className="px-5 py-2">{turnCard(row.turn)}</div>
       case 'post':
         return (
           <EcholChannelLine
-            avatar={<EcholChannelOwnerAvatar />}
-            name={t('echol.channel.you', 'You')}
+            avatar={<EcholMessageOwnerAvatar name={ownerName} avatarUrl={owner.avatarUrl} />}
+            name={ownerName}
             at={row.at}
             continued={row.continued}
             messageId={row.message.text ? row.message.id : undefined}
+            actions={
+              <EcholMessageToolbar
+                channelId={channelId}
+                threadId={threadId}
+                group={group}
+                message={{
+                  authorName: ownerName,
+                  botId: null,
+                  text: row.message.text,
+                  at: row.at
+                }}
+              />
+            }
           >
             {row.message.automationRun ? (
               <MessageRow
@@ -156,47 +181,30 @@ export function EcholChannelTimelineRows({
         const open = opened.has(row.turn.operationId)
         return (
           <EcholChannelLine
-            avatar={<BotAvatar bot={turnBot(group.hostId, row.turn)} className="size-8" />}
+            avatar={<BotAvatar bot={turnBot(group.hostId, row.turn)} className="size-9" />}
             name={row.turn.botName}
+            badge={
+              <span className="text-chat-foreground-faint">
+                <Badge variant="paneLabel">{t('echol.message.botBadge', 'Bot')}</Badge>
+              </span>
+            }
             at={row.reply.at}
             continued={row.continued && !open}
             messageId={`${row.turn.operationId}:echol-reply`}
             actions={
-              <>
-                <EcholPinButton
-                  channelId={channelId}
-                  threadId={threadId ?? null}
-                  message={{
-                    authorName: row.turn.botName,
-                    botId: row.turn.botId,
-                    text: row.reply.text,
-                    at: row.reply.at
-                  }}
-                />
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={
-                    open
-                      ? t('echol.channel.hideWork', 'Hide work')
-                      : t('echol.channel.showWork', 'Show work')
-                  }
-                  aria-pressed={open}
-                  onClick={() => toggle(row.turn.operationId)}
-                >
-                  <ListTree className="size-3.5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t('bots.groups.replyToValue', 'Reply to {{value0}}', {
-                    value0: row.turn.botName
-                  })}
-                  onClick={() => room.reply(row.turn.botId)}
-                >
-                  <Reply className="size-3.5" />
-                </Button>
-              </>
+              <EcholMessageToolbar
+                channelId={channelId}
+                threadId={threadId}
+                group={group}
+                message={{
+                  authorName: row.turn.botName,
+                  botId: row.turn.botId,
+                  text: row.reply.text,
+                  at: row.reply.at
+                }}
+                work={{ open, toggle: () => toggle(row.turn.operationId) }}
+                onReplyToBot={() => room.reply(row.turn.botId)}
+              />
             }
           >
             {open ? (
@@ -222,12 +230,20 @@ export function EcholChannelTimelineRows({
       }
     }
   }
+  const rowList = (rows: readonly EcholChannelTimelineRow[]) =>
+    rows.map((row) => <div key={row.key}>{draw(row)}</div>)
   // One block, so the transcript column's gap between rows never splits a run of lines.
   return (
-    <div>
-      {room.rows.map((row) => (
-        <div key={row.key}>{draw(row)}</div>
-      ))}
+    <div className="pb-2">
+      {echolChannelDaySections(echolChannelWithNewLine(room.rows, unreadAfter)).map((section) =>
+        section.at === null ? (
+          <div key={section.key}>{rowList(section.rows)}</div>
+        ) : (
+          <EcholChannelDaySection key={section.key} at={section.at}>
+            {rowList(section.rows)}
+          </EcholChannelDaySection>
+        )
+      )}
     </div>
   )
 }

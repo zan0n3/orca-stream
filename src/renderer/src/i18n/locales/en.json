@@ -31479,7 +31479,6 @@
       "newThread": "New thread",
       "loading": "Loading messages…",
       "empty": "Say hi: @mention a bot to ask it something",
-      "composerPlaceholder": "Message #{{name}}, @ to mention a bot",
       "you": "You",
       "today": "Today",
       "yesterday": "Yesterday",
@@ -31522,6 +31521,28 @@
           "jumpTo": "jump to"
         }
       }
+    },
+    "message": {
+      "botBadge": "Bot",
+      "copied": "Copied",
+      "copyText": "Copy text",
+      "moreActions": "More actions",
+      "new": "New",
+      "newMessages": "New messages",
+      "replyInThread": "Reply in thread"
+    },
+    "composer": {
+      "placeholder": "Message #{{name}}",
+      "formatting": "Formatting",
+      "bold": "Bold",
+      "italic": "Italic",
+      "strikethrough": "Strikethrough",
+      "link": "Link",
+      "bulletList": "Bulleted list",
+      "inlineCode": "Code",
+      "codeBlock": "Code block",
+      "emoji": "Emoji",
+      "mention": "Mention a bot"
     }
   }
 }
