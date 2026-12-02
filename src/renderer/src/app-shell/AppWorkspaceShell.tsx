@@ -44,6 +44,7 @@ const ArtifactsPage = lazy(() => import('../components/artifacts/ArtifactsPage')
 const WorkspaceSpacePage = lazy(() => import('../components/workspace-space/WorkspaceSpacePage'))
 const MobilePage = lazy(() => import('../components/mobile/MobilePage'))
 const EcholPage = lazy(() => import('../components/echol/EcholPage'))
+const PluginsPage = lazy(() => import('../components/plugins/PluginsPage'))
 const HandToBotFlow = lazy(() =>
   import('../components/bots/hand-to-bot/HandToBotFlow').then((module) => ({
     default: module.HandToBotFlow
@@ -153,6 +154,7 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
       {activeView === 'space' ? <WorkspaceSpacePage /> : null}
       {activeView === 'mobile' ? <MobilePage /> : null}
       {activeView === 'echol' ? <EcholPage /> : null}
+      {activeView === 'plugins' ? <PluginsPage /> : null}
       <BotShareReceiveMount />
       <BotTemplatesMount />
       <HandToBotMount />
@@ -206,7 +208,10 @@ export function AppWorkspaceShell(props: {
         'The app is still running. Retry the shell or use the menu to report the crash details.'
       )}
     >
-      <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+      <div
+        className="flex flex-row flex-1 min-h-0 overflow-hidden"
+        data-rail-page-active={layout.listHiddenByRailPage ? '' : undefined}
+      >
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
@@ -243,7 +248,10 @@ export function AppWorkspaceShell(props: {
               }
               list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
             />
-            <div className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
+            <div
+              className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
+              data-workspace-shell-content=""
+            >
               {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
               {layout.stackedSidebarOpen ? (
                 <div className="titlebar">{titlebarMainStrip}</div>
@@ -264,7 +272,11 @@ export function AppWorkspaceShell(props: {
                     <RightSidebarToggle />
                   </div>
                 )}
-                <div ref={pageColumnRef} className="flex flex-1 min-w-0 min-h-0 flex-col">
+                <div
+                  ref={pageColumnRef}
+                  data-app-page-column=""
+                  className="flex flex-1 min-w-0 min-h-0 flex-col"
+                >
                   {layout.shouldMountTerminalWorkbench ? (
                     <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
                       <Suspense fallback={null}>

@@ -1,15 +1,18 @@
 import { z } from 'zod'
 import { createEncryptedApiKeyFileStore } from '../credentials/encrypted-api-key-file-store'
 import type { StoredTwitchAuth, TwitchAuthStore } from './twitch-chat-sender'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
-const storedAuthSchema = z.object({
-  clientId: z.string(),
-  accessToken: z.string(),
-  refreshToken: z.string(),
-  expiresAt: z.number(),
-  login: z.string(),
-  userId: z.string()
-})
+const storedAuthSchema = lazyZodSchema(() =>
+  z.object({
+    clientId: z.string(),
+    accessToken: z.string(),
+    refreshToken: z.string(),
+    expiresAt: z.number(),
+    login: z.string(),
+    userId: z.string()
+  })
+)
 
 const file = createEncryptedApiKeyFileStore({
   fileName: 'twitch-chat-auth.enc',

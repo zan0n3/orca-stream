@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Repo } from '../repository/repo-types'
 import { getRepoIdFromWorktreeId } from '../worktree/id'
 import { parseWorkspaceKey } from '../workspace/identity/workspace-scope'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 /** The page, in the bot's home. Read like a chat visual: one regular UTF-8 file, 512 KiB at most. */
 export const BOT_BOARD_FILE = 'board.html'
@@ -54,28 +55,30 @@ export function withBotBoardImages(html: string, urls: ReadonlyMap<string, strin
   })
 }
 
-const ActionName = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/)
+const ActionName = lazyZodSchema(() => z.string().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/))
 
-const BotBoardActionSchema = z.union([
-  z
-    .object({
-      name: ActionName,
-      label: z.string().trim().min(1).max(60).optional(),
-      /** The program and its arguments, run without a shell on the bot's computer. */
-      command: z.array(z.string().min(1).max(1024)).min(1).max(32),
-      /** Where it runs: absolute, or relative to the bot's home (the default). */
-      cwd: z.string().min(1).max(1024).optional()
-    })
-    .strict(),
-  z
-    .object({
-      name: ActionName,
-      label: z.string().trim().min(1).max(60).optional(),
-      /** Sent to the bot's chat as its owner's message. */
-      message: z.string().trim().min(1).max(2000)
-    })
-    .strict()
-])
+const BotBoardActionSchema = lazyZodSchema(() =>
+  z.union([
+    z
+      .object({
+        name: ActionName,
+        label: z.string().trim().min(1).max(60).optional(),
+        /** The program and its arguments, run without a shell on the bot's computer. */
+        command: z.array(z.string().min(1).max(1024)).min(1).max(32),
+        /** Where it runs: absolute, or relative to the bot's home (the default). */
+        cwd: z.string().min(1).max(1024).optional()
+      })
+      .strict(),
+    z
+      .object({
+        name: ActionName,
+        label: z.string().trim().min(1).max(60).optional(),
+        /** Sent to the bot's chat as its owner's message. */
+        message: z.string().trim().min(1).max(2000)
+      })
+      .strict()
+  ])
+)
 
 export type BotBoardAction = z.infer<typeof BotBoardActionSchema>
 

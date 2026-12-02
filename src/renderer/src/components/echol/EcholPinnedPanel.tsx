@@ -100,12 +100,9 @@ function EcholPinnedItem({
             {uiDateTimeFormat(PIN_TIME, intlLocale).format(pin.sourceAt)}
           </time>
         </div>
-        <BotItemClampedText
-          text={pin.text}
-          clampClassName="max-h-[152px]"
-          fade
-          className="mt-0.5"
-        />
+        <div className="mt-0.5">
+          <BotItemClampedText text={pin.text} clampClassName="max-h-[152px]" />
+        </div>
         <div className="mt-1 flex items-center gap-1">
           <Button variant="ghost" size="xs" onClick={copy}>
             <Copy />

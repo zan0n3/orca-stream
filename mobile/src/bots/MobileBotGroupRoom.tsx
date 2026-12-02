@@ -3,14 +3,13 @@ import { MobileBotGroupTranscript } from './MobileBotGroupTranscript'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { MobileBotGroupReader } from './MobileBotGroupTurns'
 import { useCallback, useMemo, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Keyboard, Pressable, Text, View } from 'react-native'
 import { ChevronLeft, Ellipsis, ListChecks } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useMobileSessionKeyboardLift } from '../terminal/session/input-controls/use-mobile-session-keyboard-lift'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { useHostProtocolGates } from '../components/host-connection/host-protocol-gates-context'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
-import { colors } from '../theme/mobile-theme'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { NavBar } from '../components/nav-bar/NavBar'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
 import {
@@ -31,7 +30,7 @@ import { echolRoomTitle } from '../echol/echol-channel-route'
 import { MobileBotFaceStack } from './MobileBotFaceStack'
 import { useMobileBotGroupTranscript } from './use-mobile-bot-group-transcript'
 import { randomV4Uuid } from '../platform/random-v4-uuid'
-import { groupStyles as styles } from './mobile-bot-group-styles'
+import { groupStylesSheet } from './mobile-bot-group-styles'
 import { MobileBotGroupMembers } from './MobileBotGroupMembers'
 import { MobileBotGroupPost } from './MobileBotGroupPost'
 import { ActionSheetModal } from '../components/sheets/ActionSheetModal'
@@ -49,6 +48,7 @@ import {
   MobileBotGroupDictationScope,
   useMobileBotGroupDictation
 } from './use-mobile-bot-group-dictation'
+import { useThemedStyles } from '../theme/themed-styles'
 
 /** The group's picture before its name, a chat avatar's 24pt slot. */
 const NAV_FACES = 24
@@ -77,7 +77,8 @@ export function MobileBotGroupRoom({
   /** Opened from Echol: `# name`, and the threads bar shows even before the first thread. */
   channel?: boolean
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(groupStylesSheet)
+  const colors = useMobileColors()
   const t = useMobileTranslation()
   const router = useRouteHandoff()
   const insets = useSafeAreaInsets()
@@ -112,7 +113,6 @@ export function MobileBotGroupRoom({
       }),
     []
   )
-  const onError = useCallback((message: string) => setError(message), [])
   const {
     data,
     group: anyRoomGroup,
@@ -142,6 +142,7 @@ export function MobileBotGroupRoom({
     title: anyRoomGroup?.name ?? '',
     draft: composerDraft
   })
+  const dockComposer = { draftKey: composerDraft.key, photos, mic: dictation.mic }
   const selectedMember = group?.members.find((member) => member.botId === recipientId)
   const stop = async (botId?: string) => {
     try {
@@ -189,7 +190,7 @@ export function MobileBotGroupRoom({
           client={client}
           support={support}
           report={report}
-          onError={onError}
+          onError={setError}
           visible={visible}
           connected={connected}
         />
@@ -262,7 +263,7 @@ export function MobileBotGroupRoom({
           ))}
         </MobileBotGroupTranscript>
         {group ? (
-          <MobileBotGroupApprovalDock group={group} bots={bots} sessions={sessions} />
+          <MobileBotGroupApprovalDock {...{ group, bots, sessions }} composer={dockComposer} />
         ) : null}
         <MobileNativeChatInputLockStatus
           lockReason="disconnected"
@@ -297,13 +298,16 @@ export function MobileBotGroupRoom({
                   primary={t('bots.groups.repliesValue', 'Replies: {{value0}}', {
                     value0: audience
                   })}
-                  secondary={null}
                   warning={false}
                   accessibleName={t('bots.groups.repliesValue', 'Replies: {{value0}}', {
                     value0: audience
                   })}
                   disabled={!group || !connected}
-                  onPress={() => setMenu('replies')}
+                  onPress={() => {
+                    setMenu('replies')
+                    // The tap kept the field focused, so the sheet closes the keyboard itself.
+                    Keyboard.dismiss()
+                  }}
                 />
               </View>
             }
@@ -352,18 +356,14 @@ export function MobileBotGroupRoom({
             onPress: () => void startThread()
           },
           onManageMembers: () => setMenu('members'),
-          onDelete: group ? () => setMenu('delete') : null
+          onDelete: group && connected ? () => setMenu('delete') : null
         })}
         onClose={() => setMenu(null)}
       />
       {group ? (
         <MobileBotGroupRepliesSheet
           visible={menu === 'replies'}
-          group={group}
-          threadId={threadId}
-          bots={bots}
-          client={client}
-          apply={apply}
+          {...{ group, threadId, bots, client, apply }}
           onError={setError}
           onClose={() => setMenu(null)}
         />

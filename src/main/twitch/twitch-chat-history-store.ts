@@ -2,26 +2,29 @@ import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import type { TwitchChatMessage, TwitchChatSnapshot } from '../../shared/twitch-chat-types'
 import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic-file-write'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
 // Why: a restart mid-stream should bring back recent chat, but day-old lines would mislead.
 const MAX_AGE_MS = 12 * 60 * 60_000
 const SAVE_DELAY_MS = 2_000
 
-const historySchema = z.object({
-  channel: z.string(),
-  savedAt: z.number(),
-  messages: z.array(
-    z.object({
-      id: z.string(),
-      login: z.string(),
-      displayName: z.string(),
-      text: z.string(),
-      isAction: z.boolean(),
-      sentAt: z.number(),
-      color: z.string().nullable()
-    })
-  )
-})
+const historySchema = lazyZodSchema(() =>
+  z.object({
+    channel: z.string(),
+    savedAt: z.number(),
+    messages: z.array(
+      z.object({
+        id: z.string(),
+        login: z.string(),
+        displayName: z.string(),
+        text: z.string(),
+        isAction: z.boolean(),
+        sentAt: z.number(),
+        color: z.string().nullable()
+      })
+    )
+  })
+)
 
 /** Keeps the last chat lines on disk so an Orca restart does not empty the chat log. */
 export class TwitchChatHistoryStore {

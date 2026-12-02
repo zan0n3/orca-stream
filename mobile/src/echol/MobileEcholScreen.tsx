@@ -21,9 +21,9 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { firstParam } from '../navigation/route-param-reader'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { useHostQuery } from '../query/host-query'
-import { colors, spacing } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { spacing } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useForceReconnect, useHostClient } from '../transport/connection/host-client-hooks'
 import { formatTimeAgo } from '../worktree/agent-lineage/agent-row-display'
 import { echolChannelRoute } from './echol-channel-route'
@@ -32,7 +32,8 @@ import { echolChannelsQuery } from './echol-channels-query'
 
 /** Echol on the phone: the paired computer's bot groups as Slack-style channels, newest activity first. */
 export function MobileEcholScreen() {
-  useMobileColorScheme()
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const router = useRouteHandoff()
   const insets = useSafeAreaInsets()
@@ -182,6 +183,6 @@ export function MobileEcholScreen() {
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bgBase }
 }))

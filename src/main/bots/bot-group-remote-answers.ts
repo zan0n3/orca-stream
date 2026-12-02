@@ -13,6 +13,20 @@ const SAVED_ANSWER_MAX = 64_000
 const PAGE_ANSWER_BUDGET = 1_000_000
 const PAGE_ANSWER_MAX = 16_000
 
+/** A room's page; saved replies stay behind unless the reader has no member chat to render from. */
+export function roomPageAnswers(
+  messages: readonly BotGroupMessage[],
+  keepReplies: boolean
+): BotGroupMessage[] {
+  const page = presentPageAnswers(messages)
+  return keepReplies
+    ? page
+    : page.map((message) => ({
+        ...message,
+        turns: message.turns.map(({ reply: _reply, ...turn }) => turn)
+      }))
+}
+
 /** Asks as a reader sees them: a `sending` ask whose handover is no longer running may or may not
  *  have reached its computer; its answer still lands if one comes. Long answers, remote ones and
  *  members' mailed answers alike, are shortened to the page's budget, newest posts first, so a

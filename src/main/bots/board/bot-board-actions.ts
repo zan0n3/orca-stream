@@ -13,6 +13,7 @@ import {
   type BotBoardActResult
 } from '../../../shared/bots/bot-board'
 import { readBotHomeSibling } from './bot-board-file-read'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 export async function readBotBoardActions(folder: string): Promise<BotBoardAction[]> {
   const bytes = await readBotHomeSibling(
@@ -30,7 +31,7 @@ export function botBoardApprovalKey(command: readonly string[], cwd: string): st
     .digest('hex')
 }
 
-const Approvals = z.record(z.string(), z.record(z.string(), z.string()))
+const Approvals = lazyZodSchema(() => z.record(z.string(), z.record(z.string(), z.string())))
 
 async function readApprovals(file: string): Promise<z.infer<typeof Approvals>> {
   try {

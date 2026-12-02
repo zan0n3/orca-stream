@@ -9,7 +9,7 @@ import { useRouteHandoff } from '../navigation/route-handoff'
 import { NavBar } from '../components/nav-bar/NavBar'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
 import { MobileOfflineState, MobileStateView } from '../components/feedback/MobileStateView'
-import { groupStyles as styles } from './mobile-bot-group-styles'
+import { groupStylesSheet } from './mobile-bot-group-styles'
 import { useHostConnectionInputs } from '../transport/connection/client-context-connection-metrics'
 import { classifyConnection } from '../transport/connection/connection-health'
 import { useHostProfile } from '../host-catalog/use-host-profile'
@@ -20,8 +20,10 @@ import { MobileBotGroupRoom } from './MobileBotGroupRoom'
 import { echolRoomTitle } from '../echol/echol-channel-route'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { keptHomeComputers, subscribeKeptHomeComputers } from '../home/bots/kept-home-computers'
+import { useThemedStyles } from '../theme/themed-styles'
 
 export function MobileBotGroupChat() {
+  const styles = useThemedStyles(groupStylesSheet)
   const [focused, setFocused] = useState(false)
   useFocusEffect(
     useCallback(() => {
@@ -59,7 +61,7 @@ export function MobileBotGroupChat() {
     ? mobileNativeChatHostOutage(
         {
           pairedHostState: state,
-          pairedVerdict: classifyConnection({ state, ...connectionInputs }),
+          pairedVerdict: classifyConnection({ state, ...connectionInputs }, t),
           hostName,
           reconnect: forceReconnect ? () => void forceReconnect(params.hostId) : null
         },

@@ -1,28 +1,33 @@
 import { createHash, randomUUID } from 'node:crypto'
 import WebSocket from 'ws'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
 const CONNECT_TIMEOUT_MS = 5_000
 const REQUEST_TIMEOUT_MS = 5_000
 
-const helloSchema = z.object({
-  op: z.literal(0),
-  d: z.object({
-    authentication: z.object({ challenge: z.string(), salt: z.string() }).optional()
+const helloSchema = lazyZodSchema(() =>
+  z.object({
+    op: z.literal(0),
+    d: z.object({
+      authentication: z.object({ challenge: z.string(), salt: z.string() }).optional()
+    })
   })
-})
-const responseSchema = z.object({
-  op: z.literal(7),
-  d: z.object({
-    requestId: z.string(),
-    requestStatus: z.object({
-      result: z.boolean(),
-      code: z.number(),
-      comment: z.string().optional()
-    }),
-    responseData: z.record(z.string(), z.unknown()).optional()
+)
+const responseSchema = lazyZodSchema(() =>
+  z.object({
+    op: z.literal(7),
+    d: z.object({
+      requestId: z.string(),
+      requestStatus: z.object({
+        result: z.boolean(),
+        code: z.number(),
+        comment: z.string().optional()
+      }),
+      responseData: z.record(z.string(), z.unknown()).optional()
+    })
   })
-})
+)
 
 /** obs-websocket v5 auth string: base64(sha256(base64(sha256(password + salt)) + challenge)). */
 export function obsAuthString(password: string, salt: string, challenge: string): string {
@@ -59,13 +64,15 @@ export type ObsSessionOptions = {
   onClose?: () => void
 }
 
-const eventSchema = z.object({
-  op: z.literal(5),
-  d: z.object({
-    eventType: z.string(),
-    eventData: z.record(z.string(), z.unknown()).optional()
+const eventSchema = lazyZodSchema(() =>
+  z.object({
+    op: z.literal(5),
+    d: z.object({
+      eventType: z.string(),
+      eventData: z.record(z.string(), z.unknown()).optional()
+    })
   })
-})
+)
 
 /** Opens an identified obs-websocket v5 session; callers close it when done. */
 export function openObsSession(

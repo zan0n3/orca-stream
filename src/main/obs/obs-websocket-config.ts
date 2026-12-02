@@ -2,14 +2,17 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
 const DEFAULT_OBS_WEBSOCKET_PORT = 4455
 
-const configSchema = z.object({
-  server_port: z.number().optional(),
-  auth_required: z.boolean().optional(),
-  server_password: z.string().optional()
-})
+const configSchema = lazyZodSchema(() =>
+  z.object({
+    server_port: z.number().optional(),
+    auth_required: z.boolean().optional(),
+    server_password: z.string().optional()
+  })
+)
 
 export type ObsWebsocketConfig = { url: string; password: string | null }
 

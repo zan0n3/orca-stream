@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
 const TWITCH_DEVICE_URL = 'https://id.twitch.tv/oauth2/device'
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
@@ -33,34 +34,42 @@ export class TwitchApiError extends Error {
   }
 }
 
-const errorBodySchema = z.object({ message: z.string() }).partial()
+const errorBodySchema = lazyZodSchema(() => z.object({ message: z.string() }).partial())
 
-const deviceCodeSchema = z.object({
-  device_code: z.string(),
-  user_code: z.string(),
-  verification_uri: z.string(),
-  expires_in: z.number(),
-  interval: z.number()
-})
+const deviceCodeSchema = lazyZodSchema(() =>
+  z.object({
+    device_code: z.string(),
+    user_code: z.string(),
+    verification_uri: z.string(),
+    expires_in: z.number(),
+    interval: z.number()
+  })
+)
 export type TwitchDeviceCode = z.infer<typeof deviceCodeSchema>
 
-const tokenSchema = z.object({
-  access_token: z.string(),
-  refresh_token: z.string(),
-  expires_in: z.number()
-})
+const tokenSchema = lazyZodSchema(() =>
+  z.object({
+    access_token: z.string(),
+    refresh_token: z.string(),
+    expires_in: z.number()
+  })
+)
 export type TwitchTokens = { accessToken: string; refreshToken: string; expiresAt: number }
 
-const validateSchema = z.object({ login: z.string(), user_id: z.string() })
-const usersSchema = z.object({ data: z.array(z.object({ id: z.string(), login: z.string() })) })
-const sendSchema = z.object({
-  data: z.array(
-    z.object({
-      is_sent: z.boolean(),
-      drop_reason: z.object({ message: z.string() }).nullish()
-    })
-  )
-})
+const validateSchema = lazyZodSchema(() => z.object({ login: z.string(), user_id: z.string() }))
+const usersSchema = lazyZodSchema(() =>
+  z.object({ data: z.array(z.object({ id: z.string(), login: z.string() })) })
+)
+const sendSchema = lazyZodSchema(() =>
+  z.object({
+    data: z.array(
+      z.object({
+        is_sent: z.boolean(),
+        drop_reason: z.object({ message: z.string() }).nullish()
+      })
+    )
+  })
+)
 
 export async function twitchRequest<T>(
   fetch: TwitchFetch,
@@ -225,21 +234,25 @@ export async function sendTwitchChatMessage(
   }
 }
 
-const streamsSchema = z.object({
-  data: z.array(
-    z.object({
-      viewer_count: z.number(),
-      started_at: z.string(),
-      title: z.string(),
-      game_name: z.string()
-    })
-  )
-})
-const totalSchema = z.object({ total: z.number() })
-const chattersSchema = z.object({
-  data: z.array(z.object({ user_login: z.string() })),
-  total: z.number()
-})
+const streamsSchema = lazyZodSchema(() =>
+  z.object({
+    data: z.array(
+      z.object({
+        viewer_count: z.number(),
+        started_at: z.string(),
+        title: z.string(),
+        game_name: z.string()
+      })
+    )
+  })
+)
+const totalSchema = lazyZodSchema(() => z.object({ total: z.number() }))
+const chattersSchema = lazyZodSchema(() =>
+  z.object({
+    data: z.array(z.object({ user_login: z.string() })),
+    total: z.number()
+  })
+)
 
 export type HelixAuth = { clientId: string; accessToken: string }
 

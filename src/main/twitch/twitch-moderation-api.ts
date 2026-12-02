@@ -8,6 +8,7 @@ import {
   type HelixAuth,
   type TwitchFetch
 } from './twitch-api'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
 /** The channel being moderated and who is acting on it (the signed-in user). */
 export type TwitchModContext = HelixAuth & {
@@ -16,26 +17,32 @@ export type TwitchModContext = HelixAuth & {
 }
 
 // Why unknown: 204 replies have no body, and callers only care that Twitch accepted the change.
-const anyBody = z.unknown()
-const chatSettingsSchema = z.object({
-  data: z.array(
-    z.object({
-      slow_mode: z.boolean(),
-      slow_mode_wait_time: z.number().nullable(),
-      follower_mode: z.boolean(),
-      follower_mode_duration: z.number().nullable(),
-      emote_mode: z.boolean(),
-      subscriber_mode: z.boolean(),
-      unique_chat_mode: z.boolean()
-    })
-  )
-})
-const shieldSchema = z.object({
-  data: z.array(z.object({ is_active: z.boolean() }))
-})
-const blockedTermsSchema = z.object({
-  data: z.array(z.object({ id: z.string(), text: z.string() }))
-})
+const anyBody = lazyZodSchema(() => z.unknown())
+const chatSettingsSchema = lazyZodSchema(() =>
+  z.object({
+    data: z.array(
+      z.object({
+        slow_mode: z.boolean(),
+        slow_mode_wait_time: z.number().nullable(),
+        follower_mode: z.boolean(),
+        follower_mode_duration: z.number().nullable(),
+        emote_mode: z.boolean(),
+        subscriber_mode: z.boolean(),
+        unique_chat_mode: z.boolean()
+      })
+    )
+  })
+)
+const shieldSchema = lazyZodSchema(() =>
+  z.object({
+    data: z.array(z.object({ is_active: z.boolean() }))
+  })
+)
+const blockedTermsSchema = lazyZodSchema(() =>
+  z.object({
+    data: z.array(z.object({ id: z.string(), text: z.string() }))
+  })
+)
 
 /** Twitch says this when the sign-in predates a scope; the fix is signing in again. */
 export function isTwitchMissingScopeError(error: unknown): boolean {
