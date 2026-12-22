@@ -19,8 +19,12 @@ import {
   writeNativeChatDraftCache
 } from '../native-chat/drafts/native-chat-draft-views'
 import { useBotGroupFileContexts } from '../bots/BotGroupTranscriptOwner'
-import type { BotGroupSession } from '../bots/BotGroupSessionReader'
-import { useBotGroupComposerRoom } from '../bots/use-bot-group-composer-room'
+import { useBotGroupSessions, type BotGroupSession } from '../bots/BotGroupSessionReader'
+import { useBotGroupReaders } from '../bots/use-bot-group-readers'
+import {
+  useBotGroupComposerRoom,
+  useBotGroupRoomNotices
+} from '../bots/use-bot-group-composer-room'
 import { useBotGroupComposerTransport } from '../bots/use-bot-group-composer-transport'
 import { useBotGroupRoomRead } from '../bots/use-bot-group-room-read'
 import { useBotGroupTranscript } from '../bots/use-bot-group-transcript'
@@ -28,43 +32,6 @@ import { BotGroupTranscriptRows } from '../bots/bot-group-transcript-rows'
 import { echolChannelTimeline, type EcholChannelSettledReply } from './echol-channel-timeline'
 
 const EMPTY_MESSAGES: BotGroupMessage[] = []
-
-type Reader = Pick<BotGroupTurn, 'sessionId' | 'agent'> & { operationIds: string[] }
-
-/** One sessions' reader per member and per session a loaded turn ran in, as the group room reads them. */
-function roomReaders(
-  group: BotGroup | undefined,
-  bots: ReturnType<typeof useBots>,
-  messages: readonly BotGroupMessage[]
-): Reader[] {
-  if (!group) {
-    return []
-  }
-  const bySession = new Map<string, Reader>()
-  for (const member of group.members) {
-    const bot = bots.find((bot) => bot.id === member.botId && bot.hostId === group.hostId)
-    if (bot) {
-      bySession.set(member.sessionId, {
-        sessionId: member.sessionId,
-        agent: bot.agent,
-        operationIds: []
-      })
-    }
-  }
-  for (const message of messages) {
-    for (const turn of message.turns) {
-      if (!turn.revoked) {
-        bySession.set(turn.sessionId, {
-          sessionId: turn.sessionId,
-          agent: turn.agent,
-          operationIds: [...(bySession.get(turn.sessionId)?.operationIds ?? []), turn.operationId]
-        })
-      }
-    }
-  }
-  return [...bySession.values()]
-}
-
 /** A turn that finished with words; null while it runs, failed, or ended without a reply. */
 function settledReply(
   turn: BotGroupTurn,
@@ -104,21 +71,8 @@ export function useEcholChannelRoom({
   const roomId = threadId ?? roomGroup.id
   const draftScope = `bot-group:${roomId}`
   const bots = useBots()
-  const [error, setError] = useState<string | null>(null)
-  const [sessions, setSessions] = useState<ReadonlyMap<string, BotGroupSession>>(() => new Map())
-  const report = useCallback(
-    (sessionId: string, session: BotGroupSession | null) =>
-      setSessions((current) => {
-        const next = new Map(current)
-        if (session) {
-          next.set(sessionId, session)
-        } else {
-          next.delete(sessionId)
-        }
-        return next
-      }),
-    []
-  )
+  const { notices, setError } = useBotGroupRoomNotices(roomGroup)
+  const { sessions, report } = useBotGroupSessions()
   const { data, apply, loadEarlier } = useBotGroupTranscript(roomGroup, threadId, true, setError)
   const group = data?.group ?? botGroupRoom(roomGroup, threadId)
   const fileContexts = useBotGroupFileContexts(bots, group, tabId)
@@ -126,7 +80,7 @@ export function useEcholChannelRoom({
   useBotGroupRoomRead(group.folderWorkspaceId, true)
   const loaded = data?.messages ?? EMPTY_MESSAGES
   const messages = useMemo(() => botGroupRoomOrder(loaded), [loaded])
-  const readers = useMemo(() => roomReaders(group, bots, messages), [group, bots, messages])
+  const readers = useBotGroupReaders(group, bots, messages)
   const composer = useBotGroupComposerRoom(draftScope, group, bots, (next) =>
     apply({ kind: 'group', group: botGroupRoom(next, threadId) })
   )
@@ -164,11 +118,11 @@ export function useEcholChannelRoom({
     (botId: string) => {
       writeNativeChatDraftCache(
         draftScope,
-        botGroupReplyDraft(botId, readNativeChatDraftCache(draftScope), group, bots)
+        botGroupReplyDraft(botId, readNativeChatDraftCache(draftScope), group, composer.localBots)
       )
       composerRef.current?.focus()
     },
-    [draftScope, group, bots, composerRef]
+    [draftScope, group, composer.localBots, composerRef]
   )
   const [copyRows] = useState(() => new BotGroupTranscriptRows())
   // Counts the owner's sends, so the room can jump to its newest line after each.
@@ -180,10 +134,11 @@ export function useEcholChannelRoom({
     },
     [apply]
   )
-  const transport = useBotGroupComposerTransport({
+  const posting = useBotGroupComposerTransport({
     roomId,
     threadId,
     group,
+    bots: composer.localBots,
     chosen: chosenId ? sessions.get(chosenId) : undefined,
     onSent,
     onError: setError
@@ -195,6 +150,7 @@ export function useEcholChannelRoom({
     loaded: data !== null,
     hasEarlier: data?.hasEarlier ?? false,
     loadEarlier,
+    posts: loaded,
     messages,
     rows,
     copyRows,
@@ -207,10 +163,11 @@ export function useEcholChannelRoom({
     composer,
     agent: readers.find((reader) => reader.sessionId === chosenId)?.agent ?? 'claude',
     working,
-    error,
+    notices,
+    setError,
     stop,
     reply,
-    transport
+    posting
   }
 }
 

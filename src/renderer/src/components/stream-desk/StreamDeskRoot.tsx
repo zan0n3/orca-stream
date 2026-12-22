@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { MessageSquare, MonitorPlay, Music, Volume2, Youtube } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import { normalizeTwitchChannel } from '../../../../shared/twitch-chat-channel'
@@ -33,7 +33,7 @@ export function StreamDeskRoot(): React.JSX.Element {
   const dashboard = useStreamDeskDashboard()
   // Why here: YouTube messages must keep flowing into the Chat tab while another tab is open.
   const youtube = useYouTubeChat()
-  const rawChannel = useAppStore((s) => s.settings?.twitchChatChannel ?? '')
+  const rawChannel = useAppStoreKey('settings', (settings) => settings?.twitchChatChannel ?? '')
   const channel = dashboard?.stats?.channel ?? normalizeTwitchChannel(rawChannel) ?? ''
   const selectTab = (value: string): void => {
     const next = STREAM_DESK_TABS.find((entry) => entry === value) ?? 'chat'

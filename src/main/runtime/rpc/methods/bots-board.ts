@@ -28,6 +28,7 @@ export const BOT_BOARD_METHODS = [
   defineMethod({
     name: 'bots.board.read',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotBoardRead,
     handler: async (params, context): Promise<BotBoardReadResult> => {
       const bot = requireBot(context, params.botId)
@@ -44,6 +45,7 @@ export const BOT_BOARD_METHODS = [
   defineMethod({
     name: 'bots.board.act',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotBoardAct,
     handler: async (params, context): Promise<BotBoardActResult> => {
       // Why: an agent that could press its own button would approve its own command.

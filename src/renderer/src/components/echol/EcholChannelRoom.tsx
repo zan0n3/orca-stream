@@ -6,6 +6,9 @@ import { useOrcaWindowForegroundFocused } from '@/attention/use-orca-window-fore
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import type { NativeChatMessage } from '../../../../shared/native-chat/native-chat-types'
 import { BotGroupApprovalDock } from '../bots/BotGroupApprovalDock'
+import { botGroupPendingPostMessage } from '../bots/bot-group-pending-post'
+import { MessageRow } from '../native-chat/messages/rows/NativeChatMessageRow'
+import { nativeChatUploadDeliveryNotice } from '../native-chat/session/structured/delivery/structured-agent-session-delivery-notices'
 import { BotGroupSessionReader } from '../bots/BotGroupSessionReader'
 import { BotGroupTranscriptOwner } from '../bots/BotGroupTranscriptOwner'
 import { useBotGroupTranscriptRows } from '../bots/bot-group-transcript-rows'
@@ -51,7 +54,7 @@ export function EcholChannelRoom({
   const room = useEcholChannelRoom({ roomGroup, threadId, tabId, composerRef })
   const { group, rows, copyRows, roomContext, fileContexts, stop, sends } = room
   const follow = useBotTranscriptFollow({
-    messageCopyText: copyRows.messageCopyText,
+    rows: copyRows,
     itemCount: rows.length,
     isWorking: room.working,
     isVisible: true
@@ -67,7 +70,12 @@ export function EcholChannelRoom({
     transcriptRef,
     scrollMessageToTop
   } = follow
-  const { sessions, reply } = room
+  const { sessions, reply, posting: pendingPosts } = room
+  const pendingRow =
+    pendingPosts.pendingPost &&
+    !room.messages.some((message) => message.id === pendingPosts.pendingPost?.id)
+      ? pendingPosts.pendingPost
+      : null
   const lines = useMemo(
     () => ({ rows, group, fileContexts, roomContext, sessions, copyRows, stop, reply }),
     [rows, group, fileContexts, roomContext, sessions, copyRows, stop, reply]
@@ -197,7 +205,7 @@ export function EcholChannelRoom({
                     <p className="py-12 text-center text-sm text-chat-foreground-faint">
                       {t('echol.channel.loading', 'Loading messages…')}
                     </p>
-                  ) : room.messages.length === 0 ? (
+                  ) : room.messages.length === 0 && !pendingRow ? (
                     <p className="py-12 text-center text-sm text-chat-foreground-faint">
                       {t('echol.channel.empty', 'Say hi: @mention a bot to ask it something')}
                     </p>
@@ -212,11 +220,38 @@ export function EcholChannelRoom({
                       unreadAfter={unreadAfter}
                     />
                   )}
+                  {room.loaded && pendingRow ? (
+                    <div className="px-5">
+                      <MessageRow
+                        message={botGroupPendingPostMessage(pendingRow)}
+                        expandSignal={false}
+                        structuredAttachments
+                        runtimeContext={roomContext?.runtimeContext ?? null}
+                        onScrollMessageToTop={scrollMessageToTop}
+                        deliveryNotice={
+                          nativeChatUploadDeliveryNotice({
+                            uploadState: pendingRow.upload,
+                            stalled: pendingRow.stalled,
+                            onRetry: pendingPosts.retryPendingPost,
+                            onDismiss: pendingPosts.discardPendingPost
+                          }) ?? { sending: true }
+                        }
+                      />
+                    </div>
+                  ) : null}
                 </NativeChatTranscriptColumn>
               </BotGroupTranscriptOwner>
             </NativeChatTranscriptViewport>
           </NativeChatMentionNamesContext.Provider>
-          <BotGroupApprovalDock group={group} sessions={room.sessions} />
+          <BotGroupApprovalDock
+            group={group}
+            messages={room.posts}
+            sessions={room.sessions}
+            bots={room.composer.localBots}
+            post={pendingPosts.post}
+            isPosting={pendingPosts.pendingPost !== null}
+            onError={room.setError}
+          />
           <EcholComposer
             composerRef={composerRef}
             terminalTabId={tabId}
@@ -224,14 +259,12 @@ export function EcholChannelRoom({
             draftScopeKey={room.draftScope}
             targetPtyId={null}
             agent={room.agent}
-            structuredTransport={room.transport}
+            structuredTransport={pendingPosts.transport}
             room={composerRoom}
             isWorking={room.working}
             canSend
             onStop={() => stop()}
-            notices={
-              room.error ? [{ key: 'echol-channel-error', kind: 'error', text: room.error }] : []
-            }
+            notices={room.notices}
           />
         </div>
       </NativeChatSurface>

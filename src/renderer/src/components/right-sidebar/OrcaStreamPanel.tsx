@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { AppWindow, Loader2, MessageSquare, Music, Volume2 } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -45,7 +45,7 @@ function OpenStreamDeskButton(): React.JSX.Element | null {
 }
 
 function StreamControlsBar(): React.JSX.Element {
-  const rawChannel = useAppStore((s) => s.settings?.twitchChatChannel ?? '')
+  const rawChannel = useAppStoreKey('settings', (settings) => settings?.twitchChatChannel ?? '')
   const status = useTwitchChatStatus()
   const channel = normalizeTwitchChannel(rawChannel)
   return (

@@ -1,6 +1,7 @@
 // Echol's chords: the quick switcher from anywhere, and channel cycling while the Echol page is shown.
 import { useEffect } from 'react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { textFieldClaimsActionKey } from '@/lib/keyboard/text-field-shortcut-policy'
@@ -60,7 +61,7 @@ export function useEcholSwitcherChords(): void {
   const selection = useEcholSelection()
   const switcherOpen = useEcholQuickSwitcherOpen()
   // Widened to string: the shell agent adds 'echol' to the view union.
-  const activeView: string = useAppStore((state) => state.activeView)
+  const activeView: string = useAppStoreKey('activeView')
   const cyclingActive = activeView === ECHOL_VIEW && !switcherOpen
 
   const cycle = useLatestHandler((actionId: KeybindingActionId): void => {

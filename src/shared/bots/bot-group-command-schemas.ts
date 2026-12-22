@@ -17,17 +17,36 @@ export const BotGroupCreate = lazyZodSchema(() =>
   z.object({
     name: BotNameSchema,
     botIds: z.array(z.string().min(1)).min(1).max(32),
-    remoteBots: RemoteBots.optional()
+    remoteBots: RemoteBots.optional(),
+    openTab: z.boolean().optional()
   })
 )
+
+export const BotGroupReplyPosition = lazyZodSchema(() =>
+  z.object({ anchor: z.number().int().nonnegative(), id: z.number().int().nonnegative() })
+)
+const BotGroupReplyRangeSchema = lazyZodSchema(() =>
+  z.object({
+    first: z.number().int().positive(),
+    last: z.number().int().positive(),
+    afterId: z.number().int().nonnegative().optional(),
+    throughId: z.number().int().nonnegative(),
+    after: BotGroupReplyPosition.optional()
+  })
+)
+export type BotGroupReplyRange = z.infer<typeof BotGroupReplyRangeSchema>
 
 export const BotGroupRead = lazyZodSchema(() =>
   Room.extend({
     beforeSequence: z.number().int().positive().optional(),
-    /** Keep each finished turn's saved reply, for readers with no member chat open (the CLI). */
-    replies: z.boolean().optional()
+    /** Whole saved replies in place of page previews, for readers with no member chat open (the CLI). */
+    replies: z.boolean().optional(),
+    includeReplies: z.boolean().optional(),
+    replyRange: BotGroupReplyRangeSchema.optional()
   })
 )
+
+export const BotGroupTurnRows = lazyZodSchema(() => Room.extend({ operationId: z.string().min(1) }))
 
 export const BotGroupUpdate = lazyZodSchema(() =>
   Revision.extend({
@@ -47,6 +66,7 @@ export const BotGroupSend = lazyZodSchema(() =>
   Revision.extend({
     threadId: Room.shape.threadId,
     messageId: z.string().uuid(),
+    followUps: z.enum(['steer', 'queue']).optional(),
     text: z.string().trim().max(100_000),
     images: z
       .array(z.string().min(1).max(4096))
@@ -65,7 +85,8 @@ export const BotGroupStop = lazyZodSchema(() =>
 export const BotGroupNewThread = lazyZodSchema(() =>
   GroupId.extend({
     /** Its tab's name; absent, the thread's first post names it. */
-    title: z.string().trim().min(1).max(80).optional()
+    title: z.string().trim().min(1).max(80).optional(),
+    openTab: z.boolean().optional()
   })
 )
 

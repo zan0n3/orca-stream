@@ -17,6 +17,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useBackClaim } from '../navigation/use-back-claim'
 import { SettingsNote, SettingsSection } from '../settings/settings-screen-frame'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+import { botSharedApproves } from '../../../src/shared/bots/bot-access-grant'
 import type { PhoneAccessBot } from './bot-access-request-copy'
 import { MobileBotAccessDecisionContent } from './MobileBotAccessDecision'
 import {
@@ -26,7 +27,6 @@ import {
   type SheetBot
 } from './bot-sheet-operations'
 import { MobileBotWhoCanAskPicker } from './MobileBotWhoCanAskPicker'
-import { MobileBotPairedServers } from './MobileBotPairedServers'
 import type { RouteBot } from './use-route-bot'
 import { useWhoCanAskConnectors } from './use-who-can-ask-connectors'
 import type { WhoCanAskConnector } from './who-can-ask-connectors'
@@ -172,10 +172,14 @@ export function MobileBotWhoCanAskPage(props: {
           grant={{
             people: picking.picked.map((member) => ({
               id: member.id,
-              name: member.name || member.id
+              name: member.name || member.id,
+              ...(member.kind === 'app' ? { app: true as const } : {})
             })),
             connector: adding.kind,
-            workspace: adding.workspace
+            workspace: adding.workspace,
+            invited:
+              adding.listed.some((member) => member.kind === undefined) ||
+              botSharedApproves(bot, adding.kind)
           }}
           bot={bot}
           onGrant={() => {
@@ -226,7 +230,7 @@ export function MobileBotWhoCanAskPage(props: {
       if (failed.length > 0) {
         props.showToast(
           mobileBotAccessCopy(t, 'fixOnlyMeFailed', {
-            names: mobileBotAccessNames(failed, getUiIntlLocale())
+            names: mobileBotAccessNames(t, failed, getUiIntlLocale())
           }),
           2400
         )
@@ -294,12 +298,6 @@ export function MobileBotWhoCanAskPage(props: {
             onAdd={() => setPicking({ key: connector.key, picked: [], confirming: false })}
           />
         ))}
-        <MobileBotPairedServers
-          client={client}
-          bot={bot}
-          locked={props.locked}
-          showToast={props.showToast}
-        />
         <MobileBotWhoCanAskEnd
           bot={bot}
           disabled={props.locked}
@@ -325,12 +323,16 @@ function addFailedLine(error: unknown, picked: readonly BotMember[], t: Translat
   if (!full) {
     return t('bots.whoCanAsk.addFailed', 'Couldn’t add {{names}}.', {
       names: mobileBotAccessNames(
+        t,
         picked.map((member) => member.name || member.id),
         getUiIntlLocale()
       )
     })
   }
-  const values = { names: mobileBotAccessNames(full.names, getUiIntlLocale()), count: full.limit }
+  const values = {
+    names: mobileBotAccessNames(t, full.names, getUiIntlLocale()),
+    count: full.limit
+  }
   return full.scope === 'bot'
     ? t(
         'bots.whoCanAsk.fullBot',

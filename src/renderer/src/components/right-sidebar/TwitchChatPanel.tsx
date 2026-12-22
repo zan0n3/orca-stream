@@ -1,6 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MessageSquare } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -99,9 +100,7 @@ export default function TwitchChatPanel({
   youtubeMessages?: readonly YouTubeChatMessage[]
 } = {}): React.JSX.Element {
   const t = useTranslate()
-  const rawChannel = useAppStore((s) => s.settings?.twitchChatChannel ?? '')
-  const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
-  const openSettingsPage = useAppStore((s) => s.openSettingsPage)
+  const rawChannel = useAppStoreKey('settings', (settings) => settings?.twitchChatChannel ?? '')
   const snapshot = useTwitchChatSnapshot()
   const auth = useTwitchChatAuth()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -154,13 +153,13 @@ export default function TwitchChatPanel({
   }, [])
 
   const openChannelSettings = useCallback(() => {
-    openSettingsTarget({
+    appStoreActions.openSettingsTarget({
       pane: 'experimental',
       repoId: null,
       sectionId: 'experimental-twitch-chat'
     })
-    openSettingsPage()
-  }, [openSettingsPage, openSettingsTarget])
+    appStoreActions.openSettingsPage()
+  }, [])
 
   if (!configuredChannel) {
     return (

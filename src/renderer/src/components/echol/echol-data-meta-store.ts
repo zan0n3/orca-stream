@@ -2,6 +2,7 @@
 // and land only after main acknowledges, so quick edits must build on the last one, not the store.
 import { useSyncExternalStore } from 'react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { EcholChannelMeta } from '../../../../shared/echol/echol-types'
 
 export type EcholMetaMap = Readonly<Record<string, EcholChannelMeta>>
@@ -27,7 +28,7 @@ export function readEcholMetaMap(): EcholMetaMap {
 }
 
 export function useEcholMetaMap(): EcholMetaMap {
-  const saved = useAppStore((s) => s.settings?.echolChannels)
+  const saved = useAppStoreKey('settings', (settings) => settings?.echolChannels)
   const overlay = useSyncExternalStore(subscribe, readPending, readPending)
   return overlay ?? saved ?? EMPTY
 }

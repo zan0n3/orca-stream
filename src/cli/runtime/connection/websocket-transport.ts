@@ -7,6 +7,7 @@ import type {
 import { RemoteRuntimeClientError } from '../../../shared/remote-runtime/remote-runtime-client-error'
 import { AGENT_LAUNCH_RUNTIME_CAPABILITY } from '../../../shared/agent-launch/contracts/agent-launch-runtime-capability'
 import {
+  AGENT_SESSION_COHERENT_MODEL_CATALOG_CAPABILITY,
   AGENT_SESSION_RENAME_ONLY_CLIENT_CAPABILITY,
   PI_STRUCTURED_DIALOGS_RUNTIME_CAPABILITY,
   STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY
@@ -21,6 +22,7 @@ import {
 } from '../../../shared/remote-runtime/protocol/worktree-runtime-capabilities'
 import { CLI_AGENT_CALLER_CLIENT_CAPABILITY } from '../../../shared/remote-runtime/cli-agent-caller-capability'
 import {
+  BOTS_CHAT_TREE_CONNECTOR_ORIGINS_CAPABILITY,
   ITEM_WAIT_ENDED_CAPABILITY,
   BOTS_ITEM_WAITING_CAPABILITY
 } from '../../../shared/bot-runtime-capabilities'
@@ -45,12 +47,14 @@ export const CLI_CLIENT_CAPABILITIES = [
   BOTS_ITEM_WAITING_CAPABILITY,
   // Prints items' wait_ended events.
   ITEM_WAIT_ENDED_CAPABILITY,
+  // Accepts Discord/Telegram/Lark/iMessage chat origins without crashing.
+  BOTS_CHAT_TREE_CONNECTOR_ORIGINS_CAPABILITY,
   // A full-page screenshot can outgrow one reply.
   RUNTIME_RPC_STAGED_REPLY_CLIENT_CAPABILITY
 ] as const
 
-// `agent read`, `send` and `wait` reach chats through the host, so they serve every chat agent;
-// only those requests say so, leaving how other commands launch and list chats unchanged.
+// `agent read`, `send`, `wait`, and model catalog reads reach chats through the host, so they serve
+// every chat agent; only those requests say so, leaving how other commands launch chats unchanged.
 const AGENT_READ_CLIENT_CAPABILITIES = [
   ...CLI_CLIENT_CAPABILITIES,
   STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY,
@@ -60,6 +64,9 @@ const AGENT_READ_CLIENT_CAPABILITIES = [
 ] as const
 
 function clientCapabilitiesFor(method: string) {
+  if (method === 'agentSession.modelCatalog' || method === 'preflight.agentModels') {
+    return [...AGENT_READ_CLIENT_CAPABILITIES, AGENT_SESSION_COHERENT_MODEL_CATALOG_CAPABILITY]
+  }
   return method === 'agent.read' || method === 'agent.send' || method === 'agent.wait'
     ? AGENT_READ_CLIENT_CAPABILITIES
     : CLI_CLIENT_CAPABILITIES

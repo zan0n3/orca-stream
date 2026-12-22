@@ -1,5 +1,5 @@
 import React from 'react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { cn } from '@/lib/class-names'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useBotsEnabled } from '@/lib/bot-catalog'
@@ -13,8 +13,11 @@ export function EcholShellSidebarNavRow(): React.JSX.Element | null {
   const t = useTranslate()
   const locale = useIntlLocale()
   const botsEnabled = useBotsEnabled()
-  const appRailVisible = useAppStore(selectAppRailVisible)
-  const active = useAppStore((s) => s.activeView === 'echol')
+  const appRailVisible = useAppStoreFields(
+    ['settings', 'appRailPreview', 'appRailIntroStage'],
+    selectAppRailVisible
+  )
+  const active = useAppStoreKey('activeView', (view) => view === 'echol')
   const unread = useEcholUnreadCount()
   if (!botsEnabled || appRailVisible) {
     return null

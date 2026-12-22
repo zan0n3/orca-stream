@@ -59,14 +59,18 @@ export type AgentActivityDisplayMode = 'compact' | 'full'
 export type StatusBarItem =
   | 'claude'
   | 'codex'
+  | 'gemini'
   | 'antigravity'
   | 'opencode-go'
   | 'kimi'
   | 'minimax'
   | 'grok'
   | 'cursor'
+  | 'copilot'
   | 'zcode'
   | 'muse'
+  | 'deepseek'
+  | 'mistral-vibe'
   | 'ssh'
   | 'resource-usage'
   | 'ports'
@@ -104,6 +108,7 @@ export const STATIC_RIGHT_SIDEBAR_TABS = [
   'bot-automations',
   'bot-connectors',
   'bot-chats',
+  'bot-people',
   'twitch-chat'
 ] as const
 export type StaticRightSidebarTab = (typeof STATIC_RIGHT_SIDEBAR_TABS)[number]

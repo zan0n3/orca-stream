@@ -23,12 +23,15 @@ export function EcholComposer({
     () =>
       room && {
         ...room,
-        replies: (draft) => (
-          <>
-            <EcholComposerInsertButtons composerRef={composerRef} />
-            {baseReplies?.(draft)}
-          </>
-        )
+        replies: {
+          label: (draft) => baseReplies?.label(draft) ?? '',
+          render: (label) => (
+            <>
+              <EcholComposerInsertButtons composerRef={composerRef} />
+              {baseReplies?.render(label)}
+            </>
+          )
+        }
       },
     [room, baseReplies, composerRef]
   )

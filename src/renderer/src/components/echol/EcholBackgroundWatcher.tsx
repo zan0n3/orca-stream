@@ -1,7 +1,7 @@
 // CONTRACT (owner: alerts agent). Mounted once by the app shell on every page (shell agent mounts it).
 import type React from 'react'
 import { useEffect, useRef } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useBots } from '@/lib/bot-catalog'
 import { useEcholChannels } from './use-echol-channels'
 import { useEcholSelection } from './echol-navigation'
@@ -18,7 +18,7 @@ export function EcholBackgroundWatcher(): React.JSX.Element | null {
   const { channels, ready } = useEcholChannels()
   const selection = useEcholSelection()
   // Widened to string: the shell adds 'echol' to the views.
-  const activeView: string = useAppStore((state) => state.activeView)
+  const activeView: string = useAppStoreKey('activeView')
   const bots = useBots()
   const seen = useRef<EcholAlertsSeen | null>(null)
   const viewingChannelId = activeView === 'echol' ? selection.channelId : null

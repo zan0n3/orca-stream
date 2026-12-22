@@ -1,5 +1,6 @@
 // Echol's pinned messages, stored in settings (`echolPins`) per channel, newest first.
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import {
   capEcholPinText,
@@ -16,8 +17,8 @@ const NO_PINS: readonly EcholPin[] = []
 
 /** The channel's pins, newest first. */
 export function useEcholPins(channelId: string | null): readonly EcholPin[] {
-  return useAppStore((state) =>
-    channelId ? (state.settings?.echolPins?.[channelId] ?? NO_PINS) : NO_PINS
+  return useAppStoreKey('settings', (settings) =>
+    channelId ? (settings?.echolPins?.[channelId] ?? NO_PINS) : NO_PINS
   )
 }
 

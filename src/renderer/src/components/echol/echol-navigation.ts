@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 
 export type EcholSelection = { channelId: string | null; threadId: string | null }
@@ -16,5 +17,5 @@ export function openEchol(channelId?: string, threadId?: string): void {
 }
 
 export function useEcholSelection(): EcholSelection {
-  return useAppStore((s) => s.echolSelection)
+  return useAppStoreKey('echolSelection')
 }
