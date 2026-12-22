@@ -1,6 +1,6 @@
 import { ipcMain, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { Store } from '../persistence/loading-store/store'
-import { browserSessionRegistry } from '../browser/sessions/profiles/browser-session-registry'
+import { loadBrowserHub } from '../browser/hub/browser-hub-loader'
 import {
   DEFAULT_YOUTUBE_CHAT_CHANNEL_ID,
   parseYouTubeVideoId,
@@ -72,21 +72,27 @@ export function attachYouTubeChat(window: BrowserWindow): void {
   }
   detachYouTubeChat()
   chatWindow = window
-  const next = new YouTubeChatController({
-    window,
-    partition: browserSessionRegistry.getDefaultProfile().partition,
-    getChannelId: () => DEFAULT_YOUTUBE_CHAT_CHANNEL_ID,
-    getManualVideoId: () => parseYouTubeVideoId(settingsStore.getSettings().youtubeChatVideoId),
-    onState: sendState,
-    onMessages: notifyMessages
-  })
-  controller = next
-  window.once('closed', () => {
-    if (controller === next) {
-      detachYouTubeChat()
+  // Why loaded on demand: the browser hub stays out of the startup chunk.
+  void loadBrowserHub().then(({ browserSessionRegistry }) => {
+    if (chatWindow !== window || window.isDestroyed()) {
+      return
     }
-  })
-  next.start()
+    const next = new YouTubeChatController({
+      window,
+      partition: browserSessionRegistry.getDefaultProfile().partition,
+      getChannelId: () => DEFAULT_YOUTUBE_CHAT_CHANNEL_ID,
+      getManualVideoId: () => parseYouTubeVideoId(settingsStore.getSettings().youtubeChatVideoId),
+      onState: sendState,
+      onMessages: notifyMessages
+    })
+    controller = next
+    window.once('closed', () => {
+      if (controller === next) {
+        detachYouTubeChat()
+      }
+    })
+    next.start()
+  }, console.error)
 }
 
 export function detachYouTubeChat(): void {
