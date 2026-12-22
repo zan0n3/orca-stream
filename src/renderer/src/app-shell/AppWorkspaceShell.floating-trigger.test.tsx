@@ -49,6 +49,10 @@ vi.mock('@/components/right-sidebar/visibility/right-sidebar-visibility', () => 
   showsFloatingRightSidebarToggle: () => false
 }))
 vi.mock('../components/sidebar/index', () => ({ default: () => null }))
+vi.mock('../components/echol/EcholBackgroundWatcher', () => ({
+  EcholBackgroundWatcher: () => null
+}))
+vi.mock('../components/echol/EcholKeyboardLayer', () => ({ EcholKeyboardLayer: () => null }))
 vi.mock('../components/app-rail/AppRail', () => ({ AppRail: () => null }))
 vi.mock('@/components/right-sidebar/right-sidebar-preload', () => ({
   RightSidebar: () => <div data-testid="right-sidebar" />

@@ -362,6 +362,7 @@
 1 src/main/daemon/admission/host-terminal-policy.ts
 1 src/main/daemon/admission/legacy-restore-records.ts
 13 src/main/daemon/daemon-entry.ts
+1 src/main/daemon/daemon-process-preparation.ts # one-shot daemon startup: wraps setDaemonProcessName so daemon-entry.ts stays under its line limit
 9 src/main/daemon/daemon-relay-entry.ts # standalone relay daemon entry one-shot startup calls
 7 src/main/daemon/endpoint/identity/daemon-pid-identity.ts
 1 src/main/daemon/endpoint/identity/daemon-process-inspection.ts

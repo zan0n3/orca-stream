@@ -196,7 +196,8 @@ const scope: AgentSessionExecutionLocation = {
 /** Whether the turn left its home's headline bold; it must be delivered either way. */
 function boldsHeadline(
   tab: StructuredTab,
-  edge: { prompt: true } | { awaitingUser?: true; outcome?: 'success' | 'failure' } = {}
+  edge: { prompt: true } | { awaitingUser?: true; outcome?: 'success' | 'failure' } = {},
+  delivers = true
 ): boolean {
   useAppStore.setState((s) => ({
     unreadAgentCompletionPanes: {},
@@ -226,7 +227,7 @@ function boldsHeadline(
       { kind: 'local' }
     )
   }
-  expect(delivered).toEqual([tab.worktreeId])
+  expect(delivered).toEqual(delivers ? [tab.worktreeId] : [])
   return homeFlag(tab.worktreeId)
 }
 
@@ -244,7 +245,8 @@ it("a bot's tabless thread that settles leaves its headline plain; anything else
   expect(boldsHeadline(standIn(THREAD), { awaitingUser: true })).toBe(true)
   expect(boldsHeadline(standIn(THREAD), { awaitingUser: true, outcome: 'failure' })).toBe(true)
   // A group member's reply in its room, the person's own chats, and a thread opened in a tab.
-  expect(boldsHeadline(standIn(MEMBER))).toBe(true)
+  // orca-stream: Echol announces a member's reply as its channel, so nothing is delivered here.
+  expect(boldsHeadline(standIn(MEMBER), {}, false)).toBe(true)
   expect(boldsHeadline(standIn(HOME_CHAT))).toBe(true)
   expect(boldsHeadline(standIn(SIDE_CHAT))).toBe(true)
   expect(boldsHeadline(opened)).toBe(true)
