@@ -4,6 +4,24 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useNowSnapshot } from '@/lib/window-activity/use-now'
 import { getNativeChatMessageDay } from '../../../../shared/native-chat/transcript/messages/native-chat-message-time'
 
+const fullTimeFormatters = new Map<string, Intl.DateTimeFormat>()
+const shortTimeFormatters = new Map<string, Intl.DateTimeFormat>()
+const dayLabelFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function getCachedFormatter(
+  cache: Map<string, Intl.DateTimeFormat>,
+  key: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  let formatter = cache.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options)
+    cache.set(key, formatter)
+  }
+  return formatter
+}
+
 function EcholChannelTime({
   at,
   gutter = false,
@@ -16,10 +34,15 @@ function EcholChannelTime({
 }) {
   const locale = useIntlLocale()
   const date = new Date(at)
-  const full = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'short' })
-  const parts = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
-    .formatToParts(date)
-    .filter((part) => !gutter || part.type !== 'dayPeriod')
+  const full = getCachedFormatter(fullTimeFormatters, locale, locale, {
+    dateStyle: 'full',
+    timeStyle: 'short'
+  })
+  const short = getCachedFormatter(shortTimeFormatters, locale, locale, {
+    hour: 'numeric',
+    minute: '2-digit'
+  })
+  const parts = short.formatToParts(date).filter((part) => !gutter || part.type !== 'dayPeriod')
   return (
     <time
       dateTime={date.toISOString()}
@@ -125,11 +148,12 @@ function useEcholDayLabel(at: number): string {
   if (date.toDateString() === yesterday.toDateString()) {
     return t('echol.channel.yesterday', 'Yesterday')
   }
-  return new Intl.DateTimeFormat(locale, {
+  const sameYear = date.getFullYear() === today.date.getFullYear()
+  return getCachedFormatter(dayLabelFormatters, `${locale}:${sameYear ? 'same' : 'year'}`, locale, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
-    ...(date.getFullYear() === today.date.getFullYear() ? {} : { year: 'numeric' })
+    ...(sameYear ? {} : { year: 'numeric' })
   }).format(date)
 }
 

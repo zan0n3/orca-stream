@@ -5,10 +5,10 @@ import { openObsSession } from '../obs/obs-websocket-session'
 import { StreamPreview } from '../obs/stream-preview'
 
 export function registerStreamPreviewHandlers(): void {
-  // Why per renderer: frames are ~60 KB each, so only windows showing the Stream tab receive them.
-  const watching = new Map<number, WebContents>()
+  // Why per renderer: frames are tens of KB each, so only windows showing the Stream tab receive them.
+  const watching = new Map<number, { contents: WebContents; onDestroyed: () => void }>()
   const send = (channel: string, payload: unknown): void => {
-    for (const contents of watching.values()) {
+    for (const { contents } of watching.values()) {
       if (!contents.isDestroyed()) {
         contents.send(channel, payload)
       }
@@ -35,16 +35,20 @@ export function registerStreamPreviewHandlers(): void {
     if (watching.has(contents.id)) {
       return Promise.resolve(preview.getState())
     }
-    watching.set(contents.id, contents)
-    contents.once('destroyed', () => {
+    const onDestroyed = (): void => {
       if (watching.delete(contents.id)) {
         preview.unwatch()
       }
-    })
+    }
+    watching.set(contents.id, { contents, onDestroyed })
+    contents.once('destroyed', onDestroyed)
     return preview.watch()
   })
   ipcMain.handle('streamPreview:unwatch', (event): void => {
-    if (watching.delete(event.sender.id)) {
+    const entry = watching.get(event.sender.id)
+    if (entry) {
+      watching.delete(event.sender.id)
+      entry.contents.removeListener('destroyed', entry.onDestroyed)
       preview.unwatch()
     }
   })

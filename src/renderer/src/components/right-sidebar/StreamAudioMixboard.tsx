@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { cn } from '@/lib/class-names'
 import {
   FADER_MAX_DB,
@@ -33,23 +32,27 @@ function LevelMeter({
   inputName: string
   muted: boolean
 }): React.JSX.Element {
-  const live = useStreamAudioLevel(inputName)
+  const live = useStreamAudioLevel(muted ? '' : inputName)
   const level = muted ? undefined : live
   const peak = level?.peakDb ?? Number.NEGATIVE_INFINITY
   const rms = level?.rmsDb ?? Number.NEGATIVE_INFINITY
+  const rmsScale = meterPercent(rms) / 100
+  const peakPercent = meterPercent(peak)
   return (
     <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
       <div
         className={cn(
-          'absolute inset-y-0 left-0 rounded-full transition-[width] duration-100',
+          'absolute inset-0 origin-left rounded-full transition-transform duration-100 will-change-transform',
           peak > -3 ? 'bg-destructive' : peak > -12 ? 'bg-status-warning' : 'bg-status-success'
         )}
-        style={{ width: `${meterPercent(rms)}%` }}
+        style={{ transform: `scaleX(${rmsScale})` }}
       />
       <div
-        className="absolute inset-y-0 w-0.5 bg-foreground/70"
-        style={{ left: `${meterPercent(peak)}%` }}
-      />
+        className="absolute inset-y-0 left-0 w-full will-change-transform"
+        style={{ transform: `translateX(${peakPercent}%)` }}
+      >
+        <div className="h-full w-0.5 bg-foreground/70" />
+      </div>
     </div>
   )
 }
@@ -64,7 +67,6 @@ const ChannelStrip = memo(function ChannelStrip({
   onVolume: (inputName: string, volumeDb: number) => void
   onMuted: (inputName: string, muted: boolean) => void
 }): React.JSX.Element {
-  useUiLanguageRevision()
   const t = useTranslate()
   const [dragging, setDragging] = useState<number | null>(null)
   const fader = Math.max(FADER_MIN_DB, Math.min(FADER_MAX_DB, channel.volumeDb))

@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, webContents } from 'electron'
+import { ipcMain, type WebContents } from 'electron'
 import {
   STREAM_AUDIO_CHECK_IDS,
   type StreamAudioCheckId,
@@ -10,42 +10,67 @@ import { readObsWebsocketConfig } from '../obs/obs-websocket-config'
 import { openObsSession } from '../obs/obs-websocket-session'
 import { StreamAudioMixer } from '../obs/stream-audio-mixer'
 
+const LEVEL_EPSILON_DB = 0.25
+
 function checkId(value: unknown): StreamAudioCheckId | undefined {
   return STREAM_AUDIO_CHECK_IDS.find((id) => id === value)
 }
 
-function send(channel: string, payload: StreamAudioState): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
-      window.webContents.send(channel, payload)
+function sameDb(a: number, b: number): boolean {
+  if (a === b) {
+    return true
+  }
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < LEVEL_EPSILON_DB
+}
+
+function sameLevels(
+  previous: Record<string, StreamAudioLevel> | null,
+  next: Record<string, StreamAudioLevel>
+): boolean {
+  if (!previous) {
+    return false
+  }
+  const prevKeys = Object.keys(previous)
+  const nextKeys = Object.keys(next)
+  if (prevKeys.length !== nextKeys.length) {
+    return false
+  }
+  for (const key of nextKeys) {
+    const a = previous[key]
+    const b = next[key]
+    if (!a || !sameDb(a.peakDb, b.peakDb) || !sameDb(a.rmsDb, b.rmsDb)) {
+      return false
     }
   }
+  return true
 }
 
 export function registerStreamAudioHandlers(): void {
+  // Why per renderer: a reloaded or closed window never sends unwatch, so release it on destroy.
+  const watching = new Map<number, { contents: WebContents; onDestroyed: () => void }>()
   let lastLevels: Record<string, StreamAudioLevel> | null = null
+  const sendToWatchers = (channel: string, payload: unknown): void => {
+    for (const { contents } of watching.values()) {
+      if (!contents.isDestroyed()) {
+        contents.send(channel, payload)
+      }
+    }
+  }
   const mixer = new StreamAudioMixer({
     openSession: async (options) => {
       const config = await readObsWebsocketConfig()
       return openObsSession(config.url, config.password, options)
     },
-    onState: (state) => send('streamAudio:changed', state),
-    // Why watchers only, and only new readings: the mixer re-sends its latest levels 10x a second.
+    onState: (state) => sendToWatchers('streamAudio:changed', state),
+    // Why value-compare: OBS pushes new level objects even during silence; skip idle 10 Hz IPC.
     onLevels: (levels) => {
-      if (levels === lastLevels) {
+      if (watching.size === 0 || sameLevels(lastLevels, levels)) {
         return
       }
       lastLevels = levels
-      for (const id of watching) {
-        const contents = webContents.fromId(id)
-        if (contents && !contents.isDestroyed()) {
-          contents.send('streamAudio:levels', levels)
-        }
-      }
+      sendToWatchers('streamAudio:levels', levels)
     }
   })
-  // Why per renderer: a reloaded or closed window never sends unwatch, so release it on destroy.
-  const watching = new Set<number>()
 
   for (const channel of [
     'streamAudio:watch',
@@ -57,20 +82,24 @@ export function registerStreamAudioHandlers(): void {
     ipcMain.removeHandler(channel)
   }
   ipcMain.handle('streamAudio:watch', (event): Promise<StreamAudioState> => {
-    const id = event.sender.id
-    if (!watching.has(id)) {
-      watching.add(id)
-      event.sender.once('destroyed', () => {
-        if (watching.delete(id)) {
+    const contents = event.sender
+    if (!watching.has(contents.id)) {
+      const onDestroyed = (): void => {
+        if (watching.delete(contents.id)) {
           mixer.unwatch()
         }
-      })
+      }
+      watching.set(contents.id, { contents, onDestroyed })
+      contents.once('destroyed', onDestroyed)
       return mixer.watch()
     }
     return Promise.resolve(mixer.getState())
   })
   ipcMain.handle('streamAudio:unwatch', (event): void => {
-    if (watching.delete(event.sender.id)) {
+    const entry = watching.get(event.sender.id)
+    if (entry) {
+      watching.delete(event.sender.id)
+      entry.contents.removeListener('destroyed', entry.onDestroyed)
       mixer.unwatch()
     }
   })

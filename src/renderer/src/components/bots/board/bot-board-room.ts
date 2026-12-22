@@ -28,7 +28,12 @@ export function useBotBoardLayout(
     if (!enabled || !root) {
       return
     }
-    const measure = (): void => setMeasured({ root, layout: measureBotBoardLayout(root) })
+    const measure = (): void => {
+      const layout = measureBotBoardLayout(root)
+      setMeasured((previous) =>
+        previous?.root === root && previous.layout === layout ? previous : { root, layout }
+      )
+    }
     measure()
     // Also the chat's own width setting, which the root carries in its style.
     const resized = new ResizeObserver(measure)

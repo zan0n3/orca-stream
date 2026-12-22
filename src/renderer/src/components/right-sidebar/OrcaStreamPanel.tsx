@@ -11,7 +11,7 @@ import { StreamPrivacyButton } from './StreamPrivacyButton'
 import StreamAudioPanel from './StreamAudioPanel'
 import SunoPanel from './SunoPanel'
 import TwitchChatPanel, { statusLabel } from './TwitchChatPanel'
-import { useTwitchChatSnapshot } from './use-twitch-chat-snapshot'
+import { useTwitchChatStatus } from './use-twitch-chat-snapshot'
 
 type StreamPanelTab = 'chat' | 'suno' | 'audio'
 
@@ -46,9 +46,8 @@ function OpenStreamDeskButton(): React.JSX.Element | null {
 
 function StreamControlsBar(): React.JSX.Element {
   const rawChannel = useAppStore((s) => s.settings?.twitchChatChannel ?? '')
-  const snapshot = useTwitchChatSnapshot()
+  const status = useTwitchChatStatus()
   const channel = normalizeTwitchChannel(rawChannel)
-  const status = snapshot?.status ?? 'connecting'
   return (
     <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
       <span className="truncate text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

@@ -48,24 +48,72 @@ export async function botBoardFileExists(folder: string): Promise<boolean> {
   }
 }
 
+const BOARD_STAT_CACHE_MAX = 128
+
+type CachedBoardStat = {
+  pageKey: string
+  imageNames: string[]
+  imageSignatures: string[]
+  revision: string
+}
+
+// Why: 2s board polls should skip full 512 KiB reads, UTF-8 decoding, and SHA-256 when mtime/size/ino match.
+const boardStatCache = new Map<string, CachedBoardStat>()
+
+function fileStatKey(stats: { dev: number; ino: number; size: number; mtimeMs: number }): string {
+  return `${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeMs}`
+}
+
+async function cachedBoardUnchanged(folder: string, knownRevision: string): Promise<boolean> {
+  const cached = boardStatCache.get(folder)
+  if (!cached || cached.revision !== knownRevision) {
+    return false
+  }
+  const pageStats = await lstat(join(folder, BOT_BOARD_FILE)).catch(() => null)
+  if (!pageStats?.isFile() || fileStatKey(pageStats) !== cached.pageKey) {
+    boardStatCache.delete(folder)
+    return false
+  }
+  for (let i = 0; i < cached.imageNames.length; i++) {
+    const stats = await lstat(join(folder, cached.imageNames[i])).catch(() => null)
+    const sig = stats?.isFile() ? `${stats.size}:${stats.mtimeMs}` : 'missing'
+    if (sig !== cached.imageSignatures[i]) {
+      boardStatCache.delete(folder)
+      return false
+    }
+  }
+  return true
+}
+
 /** The board now; null when the bot has written none (or one Orca can't show). `unchanged` when
  *  the page and its pictures are the revision the client holds. */
 export async function readBotBoardFile(
   folder: string,
   knownRevision?: string
 ): Promise<BotBoardDocument | { unchanged: true; revision: string } | null> {
-  const page = await readNativeChatVisualFile(folder, BOT_BOARD_FILE).catch(() => null)
-  if (!page?.ok || !('html' in page)) {
-    return null
+  if (knownRevision && (await cachedBoardUnchanged(folder, knownRevision))) {
+    return { unchanged: true, revision: knownRevision }
   }
   const pageStats = await lstat(join(folder, BOT_BOARD_FILE)).catch(() => null)
-  let updatedAt = pageStats?.mtimeMs ?? 0
+  if (!pageStats?.isFile()) {
+    boardStatCache.delete(folder)
+    return null
+  }
+  const page = await readNativeChatVisualFile(folder, BOT_BOARD_FILE).catch(() => null)
+  if (!page?.ok || !('html' in page)) {
+    boardStatCache.delete(folder)
+    return null
+  }
+  let updatedAt = pageStats.mtimeMs
   // Sized and dated first, so an unchanged poll reads no picture.
   const hash = createHash('sha256').update(page.revision)
+  const allImageNames = botBoardImageNames(page.html)
+  const imageSignatures: string[] = []
   const images: string[] = []
   let total = 0
-  for (const name of botBoardImageNames(page.html)) {
+  for (const name of allImageNames) {
     const stats = await lstat(join(folder, name)).catch(() => null)
+    imageSignatures.push(stats?.isFile() ? `${stats.size}:${stats.mtimeMs}` : 'missing')
     if (
       !stats?.isFile() ||
       stats.size > BOT_BOARD_IMAGE_MAX_BYTES ||
@@ -79,6 +127,15 @@ export async function readBotBoardFile(
     hash.update(`\n${name}:${stats.size}:${stats.mtimeMs}`)
   }
   const revision = hash.digest('hex').slice(0, 32)
+  if (boardStatCache.size >= BOARD_STAT_CACHE_MAX) {
+    boardStatCache.clear()
+  }
+  boardStatCache.set(folder, {
+    pageKey: fileStatKey(pageStats),
+    imageNames: allImageNames,
+    imageSignatures,
+    revision
+  })
   if (revision === knownRevision) {
     return { unchanged: true, revision }
   }

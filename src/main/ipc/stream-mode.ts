@@ -15,6 +15,7 @@ import { getStreamOverlayUrl } from './stream-overlay'
 import { attachYouTubeChat, detachYouTubeChat, registerYouTubeChatHandlers } from './youtube-chat'
 
 let service: StreamModeService | null = null
+let onBrowserWindowCreated: ((event: Electron.Event, created: BrowserWindow) => void) | null = null
 
 export function getStreamHooksDirectory(): string {
   return path.join(app.getPath('userData'), 'stream-hooks')
@@ -87,10 +88,10 @@ export function registerStreamModeHandlers(store: Store): void {
   disposeStreamMode()
   registerYouTubeChatHandlers(store)
   const hooksDirectory = getStreamHooksDirectory()
-  void mkdir(hooksDirectory, { recursive: true }).catch(() => {})
   const streamMode = new StreamModeService({
     hooksDirectory,
     enableStreamFeatures: () => {
+      void mkdir(hooksDirectory, { recursive: true }).catch(() => {})
       const settings = store.getSettings()
       if (settings.experimentalTwitchChat !== true || settings.experimentalStreamOverlay !== true) {
         store.updateSettings(
@@ -120,7 +121,7 @@ export function registerStreamModeHandlers(store: Store): void {
   })
 
   // Why: the chat window alone must not keep a closed Orca alive on Linux/Windows.
-  app.on('browser-window-created', (_event, created) => {
+  onBrowserWindowCreated = (_event, created) => {
     created.on('closed', () => {
       const remaining = BrowserWindow.getAllWindows().filter(
         (window) => !window.isDestroyed() && window.getTitle() !== STREAM_CHAT_WINDOW_TITLE
@@ -129,10 +130,15 @@ export function registerStreamModeHandlers(store: Store): void {
         void streamMode.stop()
       }
     })
-  })
+  }
+  app.on('browser-window-created', onBrowserWindowCreated)
 }
 
 export function disposeStreamMode(): void {
+  if (onBrowserWindowCreated) {
+    app.off('browser-window-created', onBrowserWindowCreated)
+    onBrowserWindowCreated = null
+  }
   service?.dispose()
   service = null
   detachYouTubeChat()

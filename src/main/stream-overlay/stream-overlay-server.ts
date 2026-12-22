@@ -17,6 +17,12 @@ import {
   STREAM_CHAT_DASHBOARD_SCRIPT,
   renderStreamChatDashboardPage
 } from './stream-chat-dashboard-page'
+import {
+  StreamOverlayEventHub,
+  channelsForOverlayPage,
+  sameOverlayStatus,
+  type StreamOverlayChannel
+} from './stream-overlay-event-hub'
 
 export type StreamOverlayChatPayload = {
   channel: string | null
@@ -28,7 +34,6 @@ export type StreamOverlayAgentsPayload = { agents: StreamOverlayAgent[] }
 
 export type StreamOverlayStatsPayload = { stats: TwitchStreamStats | null }
 
-const MAX_EVENT_CLIENTS = 32
 // Why: OBS keeps sources open for hours; a comment line stops idle proxies/sockets from timing out.
 const KEEPALIVE_MS = 25_000
 const SECURITY_HEADERS = {
@@ -46,6 +51,7 @@ type StreamOverlayServerOptions = {
   onPrivacy?: (action: 'on' | 'off' | 'toggle') => Promise<StreamPrivacyState>
   onStreamMode?: (action: 'start' | 'stop') => Promise<StreamModeState>
   onStatusChange?: (status: StreamOverlayStatus) => void
+  onClientsChange?: () => void
 }
 
 /** Loopback-only HTTP server for OBS browser sources; every data route requires the token. */
@@ -54,13 +60,22 @@ export class StreamOverlayServer {
   private token = ''
   private port = 0
   private status: StreamOverlayStatus = { state: 'stopped' }
-  private readonly clients = new Set<ServerResponse>()
+  private readonly hub: StreamOverlayEventHub
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null
 
-  constructor(private readonly options: StreamOverlayServerOptions) {}
+  constructor(private readonly options: StreamOverlayServerOptions) {
+    this.hub = new StreamOverlayEventHub(() => {
+      this.syncKeepalive()
+      this.options.onClientsChange?.()
+    })
+  }
 
   getStatus(): StreamOverlayStatus {
     return this.status
+  }
+
+  hasClients(channel?: StreamOverlayChannel): boolean {
+    return this.hub.hasClients(channel)
   }
 
   setToken(token: string): void {
@@ -69,7 +84,7 @@ export class StreamOverlayServer {
     }
     this.token = token
     // Why: a regenerated link must cut off sources that connected with the old one.
-    this.closeClients()
+    this.hub.closeAll()
   }
 
   async start(port: number): Promise<void> {
@@ -101,10 +116,10 @@ export class StreamOverlayServer {
 
   // Why only with clients: the keepalive stops idle proxies/OBS from dropping an open event stream.
   private syncKeepalive(): void {
-    if (this.clients.size > 0 && !this.keepaliveTimer) {
-      this.keepaliveTimer = setInterval(() => this.writeAll(': keepalive\n\n'), KEEPALIVE_MS)
+    if (this.hub.size > 0 && !this.keepaliveTimer) {
+      this.keepaliveTimer = setInterval(() => this.hub.writeAll(': keepalive\n\n'), KEEPALIVE_MS)
       this.keepaliveTimer.unref?.()
-    } else if (this.clients.size === 0 && this.keepaliveTimer) {
+    } else if (this.hub.size === 0 && this.keepaliveTimer) {
       clearInterval(this.keepaliveTimer)
       this.keepaliveTimer = null
     }
@@ -115,7 +130,7 @@ export class StreamOverlayServer {
       clearInterval(this.keepaliveTimer)
       this.keepaliveTimer = null
     }
-    this.closeClients()
+    this.hub.closeAll()
     const server = this.server
     this.server = null
     if (server) {
@@ -125,15 +140,21 @@ export class StreamOverlayServer {
   }
 
   publishChat(payload: StreamOverlayChatPayload): void {
-    this.writeAll(`event: chat\ndata: ${JSON.stringify(payload)}\n\n`)
+    if (this.hub.hasClients('chat')) {
+      this.hub.writeChannel('chat', `event: chat\ndata: ${JSON.stringify(payload)}\n\n`)
+    }
   }
 
   publishAgents(payload: StreamOverlayAgentsPayload): void {
-    this.writeAll(`event: agents\ndata: ${JSON.stringify(payload)}\n\n`)
+    if (this.hub.hasClients('agents')) {
+      this.hub.writeChannel('agents', `event: agents\ndata: ${JSON.stringify(payload)}\n\n`)
+    }
   }
 
   publishStats(payload: StreamOverlayStatsPayload): void {
-    this.writeAll(`event: stats\ndata: ${JSON.stringify(payload)}\n\n`)
+    if (this.hub.hasClients('stats')) {
+      this.hub.writeChannel('stats', `event: stats\ndata: ${JSON.stringify(payload)}\n\n`)
+    }
   }
 
   private handle(request: IncomingMessage, response: ServerResponse): void {
@@ -187,7 +208,7 @@ export class StreamOverlayServer {
       return
     }
     if (url.pathname === '/overlay/events') {
-      this.openEventStream(response)
+      this.openEventStream(response, channelsForOverlayPage(url.searchParams.get('page')))
       return
     }
     const page = STREAM_OVERLAY_PAGES.find((name) => url.pathname === `/overlay/${name}`)
@@ -233,8 +254,11 @@ export class StreamOverlayServer {
     return expected.length === actual.length && timingSafeEqual(expected, actual)
   }
 
-  private openEventStream(response: ServerResponse): void {
-    if (this.clients.size >= MAX_EVENT_CLIENTS) {
+  private openEventStream(
+    response: ServerResponse,
+    channels: ReadonlySet<StreamOverlayChannel>
+  ): void {
+    if (this.hub.isFull()) {
       this.reply(response, 503, 'text/plain', 'Too many overlay connections')
       return
     }
@@ -244,15 +268,16 @@ export class StreamOverlayServer {
       Connection: 'keep-alive'
     })
     response.write('retry: 2000\n\n')
-    this.clients.add(response)
-    this.syncKeepalive()
-    response.on('close', () => {
-      this.clients.delete(response)
-      this.syncKeepalive()
-    })
-    response.write(`event: chat\ndata: ${JSON.stringify(this.options.getChat())}\n\n`)
-    response.write(`event: agents\ndata: ${JSON.stringify(this.options.getAgents())}\n\n`)
-    response.write(`event: stats\ndata: ${JSON.stringify(this.options.getStats())}\n\n`)
+    this.hub.add(response, channels)
+    if (channels.has('chat')) {
+      response.write(`event: chat\ndata: ${JSON.stringify(this.options.getChat())}\n\n`)
+    }
+    if (channels.has('agents')) {
+      response.write(`event: agents\ndata: ${JSON.stringify(this.options.getAgents())}\n\n`)
+    }
+    if (channels.has('stats')) {
+      response.write(`event: stats\ndata: ${JSON.stringify(this.options.getStats())}\n\n`)
+    }
   }
 
   private reply(response: ServerResponse, status: number, contentType: string, body: string): void {
@@ -260,20 +285,10 @@ export class StreamOverlayServer {
     response.end(body)
   }
 
-  private writeAll(chunk: string): void {
-    for (const client of this.clients) {
-      client.write(chunk)
-    }
-  }
-
-  private closeClients(): void {
-    for (const client of this.clients) {
-      client.end()
-    }
-    this.clients.clear()
-  }
-
   private setStatus(status: StreamOverlayStatus): void {
+    if (sameOverlayStatus(this.status, status)) {
+      return
+    }
     this.status = status
     this.options.onStatusChange?.(status)
   }

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import WebSocket from 'ws'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { isPayloadRecord } from '../../shared/stream-payload-fields'
 
 const CONNECT_TIMEOUT_MS = 5_000
 const REQUEST_TIMEOUT_MS = 5_000
@@ -14,20 +15,10 @@ const helloSchema = lazyZodSchema(() =>
     })
   })
 )
-const responseSchema = lazyZodSchema(() =>
-  z.object({
-    op: z.literal(7),
-    d: z.object({
-      requestId: z.string(),
-      requestStatus: z.object({
-        result: z.boolean(),
-        code: z.number(),
-        comment: z.string().optional()
-      }),
-      responseData: z.record(z.string(), z.unknown()).optional()
-    })
-  })
-)
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return isPayloadRecord(value) && !Array.isArray(value) ? value : null
+}
 
 /** obs-websocket v5 auth string: base64(sha256(base64(sha256(password + salt)) + challenge)). */
 export function obsAuthString(password: string, salt: string, challenge: string): string {
@@ -63,16 +54,6 @@ export type ObsSessionOptions = {
   /** Called once if the socket closes after the session was identified. */
   onClose?: () => void
 }
-
-const eventSchema = lazyZodSchema(() =>
-  z.object({
-    op: z.literal(5),
-    d: z.object({
-      eventType: z.string(),
-      eventData: z.record(z.string(), z.unknown()).optional()
-    })
-  })
-)
 
 /** Opens an identified obs-websocket v5 session; callers close it when done. */
 export function openObsSession(
@@ -115,14 +96,57 @@ export function openObsSession(
       )
     })
     socket.on('message', (raw) => {
-      let message: unknown
+      let parsed: unknown
       try {
-        message = JSON.parse(raw.toString())
+        parsed = JSON.parse(raw.toString())
       } catch {
         return
       }
-      const hello = helloSchema.safeParse(message)
-      if (hello.success) {
+      const message = asRecord(parsed)
+      if (!message) {
+        return
+      }
+      const op = message.op
+      // Why opcode dispatch first: 20 Hz meters and screenshot replies must avoid ZodError allocation per frame.
+      if (op === 5) {
+        if (!options.onEvent) {
+          return
+        }
+        const data = asRecord(message.d)
+        if (data && typeof data.eventType === 'string') {
+          options.onEvent(data.eventType, asRecord(data.eventData) ?? {})
+        }
+        return
+      }
+      if (op === 7) {
+        const data = asRecord(message.d)
+        const status = data ? asRecord(data.requestStatus) : null
+        if (
+          !data ||
+          typeof data.requestId !== 'string' ||
+          !status ||
+          typeof status.result !== 'boolean' ||
+          typeof status.code !== 'number'
+        ) {
+          return
+        }
+        const entry = pending.get(data.requestId)
+        pending.delete(data.requestId)
+        if (status.result) {
+          entry?.resolve(asRecord(data.responseData) ?? {})
+        } else {
+          const comment = typeof status.comment === 'string' ? status.comment : ''
+          entry?.reject(
+            new ObsRequestError(comment || `OBS request failed (${status.code}).`, status.code)
+          )
+        }
+        return
+      }
+      if (op === 0) {
+        const hello = helloSchema.safeParse(message)
+        if (!hello.success) {
+          return
+        }
         const auth = hello.data.d.authentication
         if (auth && !password) {
           fail(new Error('OBS needs a WebSocket password, and none was found.'))
@@ -143,7 +167,7 @@ export function openObsSession(
         )
         return
       }
-      if (typeof message === 'object' && message !== null && 'op' in message && message.op === 2) {
+      if (op === 2) {
         identified = true
         clearTimeout(timer)
         resolve({
@@ -168,30 +192,6 @@ export function openObsSession(
             }),
           close: () => socket.close()
         })
-        return
-      }
-      if (options.onEvent) {
-        const event = eventSchema.safeParse(message)
-        if (event.success) {
-          options.onEvent(event.data.d.eventType, event.data.d.eventData ?? {})
-          return
-        }
-      }
-      const response = responseSchema.safeParse(message)
-      if (response.success) {
-        const entry = pending.get(response.data.d.requestId)
-        pending.delete(response.data.d.requestId)
-        const status = response.data.d.requestStatus
-        if (status.result) {
-          entry?.resolve(response.data.d.responseData ?? {})
-        } else {
-          entry?.reject(
-            new ObsRequestError(
-              status.comment || `OBS request failed (${status.code}).`,
-              status.code
-            )
-          )
-        }
       }
     })
   })

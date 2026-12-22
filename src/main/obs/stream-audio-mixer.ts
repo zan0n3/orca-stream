@@ -1,15 +1,6 @@
-import {
-  analyzeBalance,
-  analyzeMusic,
-  analyzeSuno,
-  analyzeSetup,
-  analyzeVoice,
-  checkResult,
-  summarizeWindow
-} from '../../shared/stream-audio-checks'
+import { analyzeSetup, checkResult } from '../../shared/stream-audio-checks'
 import {
   STREAM_AUDIO_CHECK_SECONDS,
-  SUNO_UNDER_VOICE_DB,
   type StreamAudioChannel,
   type StreamAudioCheckId,
   type StreamAudioCheckResult,
@@ -17,9 +8,14 @@ import {
   type StreamAudioState
 } from '../../shared/stream-audio'
 import type { ObsSession, ObsSessionOptions } from './obs-websocket-session'
-import { meterLevel, pickAudioRoles } from './stream-audio-inputs'
+import {
+  decodeInputVolumeMeters,
+  fetchObsAudioChannels,
+  gradeRecordedAudioCheck,
+  pickAudioRoles
+} from './stream-audio-inputs'
 import { SUNO_OBS_INPUT } from './suno-stream-player'
-import { payloadField, payloadString } from '../../shared/stream-payload-fields'
+import { payloadString } from '../../shared/stream-payload-fields'
 
 // obs-websocket EventSubscription bits.
 const EVENTS_INPUTS = 1 << 3
@@ -40,7 +36,10 @@ export class StreamAudioMixer {
   private session: ObsSession | null = null
   private connecting: Promise<ObsSession> | null = null
   private watchers = 0
+  private activeCommands = 0
   private latest: Record<string, StreamAudioLevel> = {}
+  private pendingRawMeters: unknown[] | null = null
+  private refreshing: Promise<void> | null = null
   private recorders = new Set<(levels: Record<string, StreamAudioLevel>) => void>()
   private levelTimer: NodeJS.Timeout | null = null
   private reconnectTimer: NodeJS.Timeout | null = null
@@ -62,78 +61,91 @@ export class StreamAudioMixer {
 
   unwatch(): void {
     this.watchers = Math.max(0, this.watchers - 1)
-    if (this.watchers === 0 && this.recorders.size === 0) {
+    if (this.shouldDisconnect()) {
       this.disconnect()
     }
   }
 
   async setVolume(inputName: string, volumeDb: number): Promise<StreamAudioState> {
-    const session = await this.connect()
-    await session.request('SetInputVolume', { inputName, inputVolumeDb: volumeDb })
-    await this.refresh()
-    return this.state
+    return this.withCommand(async (session) => {
+      await session.request('SetInputVolume', { inputName, inputVolumeDb: volumeDb })
+      this.patchChannel(inputName, { volumeDb })
+      return this.state
+    })
   }
 
   async setMuted(inputName: string, muted: boolean): Promise<StreamAudioState> {
-    const session = await this.connect()
-    await session.request('SetInputMute', { inputName, inputMuted: muted })
-    await this.refresh()
-    return this.state
+    return this.withCommand(async (session) => {
+      await session.request('SetInputMute', { inputName, inputMuted: muted })
+      this.patchChannel(inputName, { muted })
+      return this.state
+    })
   }
 
   async runCheck(id: StreamAudioCheckId): Promise<StreamAudioCheckResult> {
-    await this.connect()
-    await this.refresh()
-    const roles = pickAudioRoles(this.state.channels)
-    const channel = (name: string | null): StreamAudioChannel | undefined =>
-      this.state.channels.find((entry) => entry.name === name)
-    if (id === 'setup') {
-      return checkResult(id, analyzeSetup(this.state.channels, roles))
+    return this.withCommand(async () => {
+      await this.refresh()
+      const roles = pickAudioRoles(this.state.channels)
+      const channel = (name: string | null): StreamAudioChannel | undefined =>
+        this.state.channels.find((entry) => entry.name === name)
+      if (id === 'setup') {
+        return checkResult(id, analyzeSetup(this.state.channels, roles))
+      }
+      const mic = channel(roles.mic)
+      const music = channel(roles.music)
+      const suno = channel(roles.suno)
+      if ((id === 'mic' || id === 'balance') && !mic) {
+        return checkResult(id, [{ status: 'fail', message: 'No microphone input found in OBS.' }])
+      }
+      if ((id === 'music' && !music) || (id === 'balance' && !music && !suno)) {
+        return checkResult(id, [
+          { status: 'fail', message: 'No music input (Spotify) found in OBS.' }
+        ])
+      }
+      if (id === 'suno' && !suno) {
+        return checkResult(id, [
+          {
+            status: 'warn',
+            message: `No ${SUNO_OBS_INPUT} in OBS yet. Send a song to stream from the Suno tab once, then run this while it plays.`
+          }
+        ])
+      }
+      const samples = await this.record(STREAM_AUDIO_CHECK_SECONDS[id] * 1000)
+      return gradeRecordedAudioCheck(id, { mic, music, suno }, samples)
+    })
+  }
+
+  private async withCommand<T>(run: (session: ObsSession) => Promise<T>): Promise<T> {
+    this.activeCommands++
+    try {
+      return await run(await this.connect())
+    } finally {
+      this.activeCommands--
+      if (this.shouldDisconnect()) {
+        this.disconnect()
+      }
     }
-    const mic = channel(roles.mic)
-    const music = channel(roles.music)
-    const suno = channel(roles.suno)
-    if ((id === 'mic' || id === 'balance') && !mic) {
-      return checkResult(id, [{ status: 'fail', message: 'No microphone input found in OBS.' }])
+  }
+
+  private shouldDisconnect(): boolean {
+    return this.watchers === 0 && this.recorders.size === 0 && this.activeCommands === 0
+  }
+
+  private patchChannel(
+    inputName: string,
+    patch: Partial<Pick<StreamAudioChannel, 'volumeDb' | 'muted'>>
+  ): void {
+    let changed = false
+    const channels = this.state.channels.map((channel) => {
+      if (channel.name !== inputName) {
+        return channel
+      }
+      changed = true
+      return { ...channel, ...patch }
+    })
+    if (changed) {
+      this.setState({ ...this.state, channels })
     }
-    if ((id === 'music' && !music) || (id === 'balance' && !music && !suno)) {
-      return checkResult(id, [
-        { status: 'fail', message: 'No music input (Spotify) found in OBS.' }
-      ])
-    }
-    if (id === 'suno' && !suno) {
-      return checkResult(id, [
-        {
-          status: 'warn',
-          message: `No ${SUNO_OBS_INPUT} in OBS yet. Send a song to stream from the Suno tab once, then run this while it plays.`
-        }
-      ])
-    }
-    const samples = await this.record(STREAM_AUDIO_CHECK_SECONDS[id] * 1000)
-    const window = (name: string) => summarizeWindow(samples[name] ?? [])
-    if (id === 'mic' && mic) {
-      return checkResult(id, analyzeVoice(mic, window(mic.name)))
-    }
-    if (id === 'music' && music) {
-      return checkResult(id, analyzeMusic(music, window(music.name)))
-    }
-    if (id === 'suno' && suno) {
-      return checkResult(id, analyzeSuno(suno, window(suno.name)))
-    }
-    if (!mic) {
-      return checkResult(id, [])
-    }
-    // Why Suno first: a song sent to stream pauses Spotify, so it is what the voice competes with.
-    if (suno && window(suno.name).presence >= 0.3) {
-      return checkResult(
-        id,
-        analyzeBalance(mic, window(mic.name), suno, window(suno.name), SUNO_UNDER_VOICE_DB)
-      )
-    }
-    if (music) {
-      return checkResult(id, analyzeBalance(mic, window(mic.name), music, window(music.name)))
-    }
-    return checkResult(id, [])
   }
 
   private async record(durationMs: number): Promise<Record<string, StreamAudioLevel[]>> {
@@ -166,6 +178,10 @@ export class StreamAudioMixer {
         onClose: () => this.handleClose()
       })
       .then(async (session) => {
+        if (this.shouldDisconnect()) {
+          session.close()
+          return session
+        }
         this.session = session
         await this.refresh()
         return session
@@ -181,6 +197,9 @@ export class StreamAudioMixer {
       })
       .finally(() => {
         this.connecting = null
+        if (this.shouldDisconnect() && this.session) {
+          this.disconnect()
+        }
       })
     return this.connecting
   }
@@ -219,64 +238,55 @@ export class StreamAudioMixer {
   }
 
   private async refresh(): Promise<void> {
+    if (this.refreshing) {
+      return this.refreshing
+    }
     const session = this.session
     if (!session) {
       return
     }
-    const list = await session.request('GetInputList')
-    const inputs = Array.isArray(list.inputs) ? list.inputs : []
-    const channels: StreamAudioChannel[] = []
-    for (const input of inputs) {
-      const name = payloadString(input, 'inputName')
-      if (!name) {
-        continue
+    const run = fetchObsAudioChannels(session).then((channels) => {
+      if (this.session === session) {
+        this.setState({ connected: true, channels, error: null })
       }
-      try {
-        const volume = await session.request('GetInputVolume', { inputName: name })
-        const mute = await session.request('GetInputMute', { inputName: name })
-        channels.push({
-          name,
-          kind:
-            payloadString(input, 'unversionedInputKind') ?? payloadString(input, 'inputKind') ?? '',
-          volumeDb: Number(volume.inputVolumeDb),
-          muted: mute.inputMuted === true
-        })
-      } catch {
-        // Inputs without audio (captures, images) reject volume requests.
+    })
+    this.refreshing = run.finally(() => {
+      if (this.refreshing === run) {
+        this.refreshing = null
       }
-    }
-    this.setState({ connected: true, channels, error: null })
+    })
+    return this.refreshing
   }
 
   private handleEvent(type: string, data: Record<string, unknown>): void {
     if (type === 'InputVolumeMeters') {
       const inputs = Array.isArray(data.inputs) ? data.inputs : []
-      const levels: Record<string, StreamAudioLevel> = {}
-      for (const input of inputs) {
-        const name = payloadString(input, 'inputName')
-        if (name) {
-          levels[name] = meterLevel(payloadField(input, 'inputLevelsMul'))
+      if (this.recorders.size > 0) {
+        const levels = decodeInputVolumeMeters(inputs)
+        this.latest = levels
+        this.pendingRawMeters = null
+        this.scheduleLevelPush()
+        for (const recorder of this.recorders) {
+          recorder(levels)
         }
-      }
-      this.latest = levels
-      this.scheduleLevelPush()
-      for (const recorder of this.recorders) {
-        recorder(levels)
+      } else {
+        // Why defer math: OBS pushes 20 Hz meters, but the UI only displays 10 Hz.
+        this.pendingRawMeters = inputs
+        this.scheduleLevelPush()
       }
       return
     }
     if (type === 'InputVolumeChanged' || type === 'InputMuteStateChanged') {
       const name = payloadString(data, 'inputName')
-      this.setState({
-        ...this.state,
-        channels: this.state.channels.map((channel) =>
-          channel.name !== name
-            ? channel
-            : type === 'InputVolumeChanged'
-              ? { ...channel, volumeDb: Number(data.inputVolumeDb) }
-              : { ...channel, muted: data.inputMuted === true }
-        )
-      })
+      if (!name) {
+        return
+      }
+      this.patchChannel(
+        name,
+        type === 'InputVolumeChanged'
+          ? { volumeDb: Number(data.inputVolumeDb) }
+          : { muted: data.inputMuted === true }
+      )
       return
     }
     if (/^Input(Created|Removed|NameChanged)$/.test(type)) {
@@ -291,6 +301,10 @@ export class StreamAudioMixer {
     }
     this.levelTimer = setTimeout(() => {
       this.levelTimer = null
+      if (this.pendingRawMeters) {
+        this.latest = decodeInputVolumeMeters(this.pendingRawMeters)
+        this.pendingRawMeters = null
+      }
       this.options.onLevels(this.latest)
     }, LEVEL_PUSH_MS)
   }
@@ -300,6 +314,7 @@ export class StreamAudioMixer {
       clearTimeout(this.levelTimer)
       this.levelTimer = null
     }
+    this.pendingRawMeters = null
   }
 
   private setState(state: StreamAudioState): void {

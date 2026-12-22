@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { StreamDeskDashboard } from '../../../../shared/stream-overlay'
 import {
   EMPTY_STREAM_PREVIEW_STATE,
@@ -6,6 +6,7 @@ import {
   type StreamPreviewState
 } from '../../../../shared/stream-preview'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
+import { useWindowStreamVisible } from '@/lib/window-activity/use-window-stream-visibility'
 
 /** Twitch stats and agent rows; null until the first answer. */
 export function useStreamDeskDashboard(): StreamDeskDashboard | null {
@@ -40,27 +41,53 @@ export function useStreamDeskDashboard(): StreamDeskDashboard | null {
   return dashboard
 }
 
-/** Ticks once per interval so elapsed-time labels stay current. */
-export function useNow(intervalMs = 1000): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    return installWindowVisibilityInterval({ run: () => setNow(Date.now()), intervalMs })
-  }, [intervalMs])
-  return now
+const clockListeners = new Set<() => void>()
+let clockNow = Date.now()
+let stopClock: (() => void) | null = null
+
+function subscribeClock(listener: () => void): () => void {
+  clockListeners.add(listener)
+  if (clockListeners.size === 1) {
+    clockNow = Date.now()
+    stopClock = installWindowVisibilityInterval({
+      run: () => {
+        clockNow = Date.now()
+        for (const entry of clockListeners) {
+          entry()
+        }
+      },
+      intervalMs: 1000
+    })
+  }
+  return () => {
+    clockListeners.delete(listener)
+    if (clockListeners.size === 0) {
+      stopClock?.()
+      stopClock = null
+    }
+  }
 }
 
-/** OBS program preview and output health while the Stream tab is mounted. */
-export function useStreamPreview(): {
+function readClock(): number {
+  return clockNow
+}
+
+/** Shared 1s clock so only leaf elapsed-time spans re-render each second. */
+export function useNow(): number {
+  return useSyncExternalStore(subscribeClock, readClock, readClock)
+}
+
+/** OBS program preview and output health while the Stream tab is visible; frames bypass React state via callback. */
+export function useStreamPreview(onFrame: (frame: StreamPreviewFrame) => void): {
   state: StreamPreviewState
-  frame: StreamPreviewFrame | null
   available: boolean
   setScene: (sceneName: string) => Promise<void>
 } {
   const api = window.api.streamPreview
+  const visible = useWindowStreamVisible()
   const [state, setState] = useState<StreamPreviewState>(EMPTY_STREAM_PREVIEW_STATE)
-  const [frame, setFrame] = useState<StreamPreviewFrame | null>(null)
   useEffect(() => {
-    if (!api) {
+    if (!api || !visible) {
       return
     }
     let disposed = false
@@ -71,7 +98,7 @@ export function useStreamPreview(): {
     })
     const offFrame = api.onFrame((next) => {
       if (!disposed) {
-        setFrame(next)
+        onFrame(next)
       }
     })
     void api.watch().then(
@@ -88,7 +115,7 @@ export function useStreamPreview(): {
       offFrame()
       void api.unwatch()
     }
-  }, [api])
+  }, [api, onFrame, visible])
   const setScene = useCallback(
     async (sceneName: string): Promise<void> => {
       if (api) {
@@ -97,5 +124,5 @@ export function useStreamPreview(): {
     },
     [api]
   )
-  return { state, frame, available: Boolean(api), setScene }
+  return { state, available: Boolean(api), setScene }
 }

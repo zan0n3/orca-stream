@@ -25,6 +25,40 @@ export function nextStreamOverlayAgentExpiry(
   return expiries.length > 0 ? Math.min(...expiries) : null
 }
 
+const MAX_PANE_HASH_CACHE = 512
+const paneIdCache = new Map<string, string>()
+
+function paneOverlayId(paneKey: string): string {
+  const cached = paneIdCache.get(paneKey)
+  if (cached) {
+    return cached
+  }
+  const hashed = createHash('sha256').update(paneKey).digest('hex').slice(0, 12)
+  if (paneIdCache.size >= MAX_PANE_HASH_CACHE) {
+    paneIdCache.clear()
+  }
+  paneIdCache.set(paneKey, hashed)
+  return hashed
+}
+
+/** True when two projected overlay agent lists are identical. */
+export function sameProjectedStreamOverlayAgents(
+  a: readonly StreamOverlayAgent[] | null,
+  b: readonly StreamOverlayAgent[]
+): boolean {
+  if (!a || a.length !== b.length) {
+    return false
+  }
+  return a.every(
+    (left, i) =>
+      left.id === b[i].id &&
+      left.agent === b[i].agent &&
+      left.state === b[i].state &&
+      left.tool === b[i].tool &&
+      left.since === b[i].since
+  )
+}
+
 /** Stream-safe projection: no prompts, tool inputs, paths, or worktree names reach the overlay. */
 export function projectStreamOverlayAgents(
   rows: readonly AgentStatusIpcPayload[],
@@ -35,7 +69,7 @@ export function projectStreamOverlayAgents(
       (row) => row.state !== 'done' || now - row.stateStartedAt < STREAM_OVERLAY_DONE_LINGER_MS
     )
     .map((row) => ({
-      id: createHash('sha256').update(row.paneKey).digest('hex').slice(0, 12),
+      id: paneOverlayId(row.paneKey),
       agent: row.agentType && row.agentType !== 'unknown' ? row.agentType : 'agent',
       state: row.state,
       tool: row.state === 'working' && row.toolName ? row.toolName : null,

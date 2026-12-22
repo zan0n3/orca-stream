@@ -6,7 +6,7 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
 // Why: a restart mid-stream should bring back recent chat, but day-old lines would mislead.
 const MAX_AGE_MS = 12 * 60 * 60_000
-const SAVE_DELAY_MS = 2_000
+const SAVE_DELAY_MS = 10_000
 
 const historySchema = lazyZodSchema(() =>
   z.object({
@@ -30,6 +30,9 @@ const historySchema = lazyZodSchema(() =>
 export class TwitchChatHistoryStore {
   private timer: ReturnType<typeof setTimeout> | null = null
   private pending: TwitchChatSnapshot | null = null
+  private lastSavedChannel: string | null = null
+  private lastSavedMessages: readonly TwitchChatMessage[] | null = null
+  private writing: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly filePath: string,
@@ -56,6 +59,12 @@ export class TwitchChatHistoryStore {
     if (!snapshot.channel) {
       return
     }
+    if (
+      snapshot.channel === this.lastSavedChannel &&
+      snapshot.messages === this.lastSavedMessages
+    ) {
+      return
+    }
     this.pending = snapshot
     this.timer ??= setTimeout(() => void this.flush(), SAVE_DELAY_MS)
     this.timer.unref?.()
@@ -69,19 +78,25 @@ export class TwitchChatHistoryStore {
     const snapshot = this.pending
     this.pending = null
     if (!snapshot?.channel) {
-      return
+      return this.writing
     }
-    try {
-      await writePluginFileAtomically(
-        this.filePath,
-        JSON.stringify({
-          channel: snapshot.channel,
-          savedAt: this.now(),
-          messages: snapshot.messages
-        })
-      )
-    } catch (error) {
-      console.warn('[twitch-chat] could not save chat history:', error)
-    }
+    this.lastSavedChannel = snapshot.channel
+    this.lastSavedMessages = snapshot.messages
+    const run = this.writing.then(async () => {
+      try {
+        await writePluginFileAtomically(
+          this.filePath,
+          JSON.stringify({
+            channel: snapshot.channel,
+            savedAt: this.now(),
+            messages: snapshot.messages
+          })
+        )
+      } catch (error) {
+        console.warn('[twitch-chat] could not save chat history:', error)
+      }
+    })
+    this.writing = run
+    return run
   }
 }

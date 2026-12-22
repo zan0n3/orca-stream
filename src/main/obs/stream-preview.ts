@@ -6,11 +6,11 @@ import {
 import type { ObsSession, ObsSessionOptions } from './obs-websocket-session'
 import { payloadString } from '../../shared/stream-payload-fields'
 
-// Why 15 fps: a 960px screenshot takes OBS under 10 ms; the old 250 ms pause made the preview stutter.
-const FRAME_MS = 66
+// Why 5 fps at 640px: keeps OBS GPU screenshot readbacks and IPC overhead low while live encoding.
+const FRAME_MS = 200
 const STATS_MS = 1000
 const RECONNECT_MS = 5000
-const FRAME_WIDTH = 960
+const FRAME_WIDTH = 640
 
 type StreamPreviewOptions = {
   openSession: (options: ObsSessionOptions) => Promise<ObsSession>
@@ -28,6 +28,7 @@ export class StreamPreview {
   private session: ObsSession | null = null
   private connecting: Promise<ObsSession> | null = null
   private watchers = 0
+  private activeCommands = 0
   private frameTimer: NodeJS.Timeout | null = null
   private statsTimer: NodeJS.Timeout | null = null
   private reconnectTimer: NodeJS.Timeout | null = null
@@ -56,9 +57,17 @@ export class StreamPreview {
   }
 
   async setScene(sceneName: string): Promise<StreamPreviewState> {
-    const session = await this.connect()
-    await session.request('SetCurrentProgramScene', { sceneName })
-    await this.pollStats()
+    this.activeCommands++
+    try {
+      const session = await this.connect()
+      await session.request('SetCurrentProgramScene', { sceneName })
+      await this.pollStats()
+    } finally {
+      this.activeCommands--
+      if (this.watchers === 0 && this.activeCommands === 0) {
+        this.disconnect()
+      }
+    }
     return this.state
   }
 
@@ -69,11 +78,17 @@ export class StreamPreview {
     this.connecting ??= this.options
       .openSession({ onClose: () => this.handleClose() })
       .then(async (session) => {
+        if (this.watchers === 0 && this.activeCommands === 0) {
+          session.close()
+          return session
+        }
         this.session = session
         this.lastBytes = null
         await this.pollStats()
-        this.scheduleFrame(0)
-        this.scheduleStats()
+        if (this.session === session && this.watchers > 0) {
+          this.scheduleFrame(session, 0)
+          this.scheduleStats(session)
+        }
         return session
       })
       .catch((error: unknown) => {
@@ -86,6 +101,9 @@ export class StreamPreview {
       })
       .finally(() => {
         this.connecting = null
+        if (this.watchers === 0 && this.activeCommands === 0 && this.session) {
+          this.disconnect()
+        }
       })
     return this.connecting
   }
@@ -129,34 +147,39 @@ export class StreamPreview {
   }
 
   // Why chained timeouts: a slow screenshot must delay the next one, never stack requests on OBS.
-  private scheduleFrame(delay: number): void {
+  private scheduleFrame(session: ObsSession, delay: number): void {
     this.frameTimer = setTimeout(() => {
+      if (this.session !== session || this.watchers === 0) {
+        return
+      }
       const startedAt = this.now()
-      void this.captureFrame().finally(() => {
-        if (this.session) {
+      void this.captureFrame(session).finally(() => {
+        if (this.session === session && this.watchers > 0) {
           // Why from the start: pace to a steady frame rate instead of adding the capture time to every gap.
-          this.scheduleFrame(Math.max(0, FRAME_MS - (this.now() - startedAt)))
+          this.scheduleFrame(session, Math.max(0, FRAME_MS - (this.now() - startedAt)))
         }
       })
     }, delay)
   }
 
-  private scheduleStats(): void {
+  private scheduleStats(session: ObsSession): void {
     this.statsTimer = setTimeout(() => {
+      if (this.session !== session || this.watchers === 0) {
+        return
+      }
       void this.pollStats()
         .catch(() => {})
         .finally(() => {
-          if (this.session) {
-            this.scheduleStats()
+          if (this.session === session && this.watchers > 0) {
+            this.scheduleStats(session)
           }
         })
     }, STATS_MS)
   }
 
-  private async captureFrame(): Promise<void> {
-    const session = this.session
+  private async captureFrame(session: ObsSession): Promise<void> {
     const scene = this.state.scene
-    if (!session || !scene) {
+    if (this.session !== session || !scene) {
       return
     }
     try {

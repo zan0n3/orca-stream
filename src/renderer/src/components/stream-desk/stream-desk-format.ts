@@ -19,14 +19,20 @@ const DURATION_UNITS = [
   { unit: 'minute', seconds: 60 }
 ] as const
 
+const durationFormatters = new Map<string, Intl.NumberFormat>()
+
 /** Largest whole unit, narrow ("10m", "1h", "7d" in English), like the chat notices. */
 export function formatShortDuration(seconds: number, intlLocale: string): string {
   const match = DURATION_UNITS.find((entry) => seconds % entry.seconds === 0)
   const unit = match?.unit ?? 'second'
   const amount = match ? seconds / match.seconds : seconds
-  return new Intl.NumberFormat(intlLocale, { style: 'unit', unit, unitDisplay: 'narrow' }).format(
-    amount
-  )
+  const key = `${intlLocale}:${unit}`
+  let formatter = durationFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(intlLocale, { style: 'unit', unit, unitDisplay: 'narrow' })
+    durationFormatters.set(key, formatter)
+  }
+  return formatter.format(amount)
 }
 
 /** OBS timecodes are HH:MM:SS.mmm; the desk shows whole seconds. */

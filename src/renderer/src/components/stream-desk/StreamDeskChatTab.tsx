@@ -1,12 +1,14 @@
-import React from 'react'
+import React, { memo, useMemo } from 'react'
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import TwitchChatPanel from '../right-sidebar/TwitchChatPanel'
 import type { StreamDeskDashboard, StreamOverlayAgent } from '../../../../shared/stream-overlay'
 import type { TwitchChatMessage } from '../../../../shared/twitch-chat-types'
 import type { YouTubeChatMessage } from '../../../../shared/youtube-live-chat'
 import { formatCount, formatElapsed } from './stream-desk-format'
+import { useNow } from './use-stream-desk-data'
 import { TwitchModProvider } from './TwitchModProvider'
 import { TwitchModToolbar } from './TwitchModToolbar'
 import {
@@ -15,7 +17,12 @@ import {
   TwitchModMessageAuthor
 } from './TwitchModMessageActions'
 
-function StatTile({ value, label }: { value: string; label: string }): React.JSX.Element {
+function ElapsedValue({ since }: { since: number }): React.JSX.Element {
+  const now = useNow()
+  return <>{formatElapsed(since, now)}</>
+}
+
+function StatTile({ value, label }: { value: React.ReactNode; label: string }): React.JSX.Element {
   return (
     <div className="bg-card px-3 py-2.5">
       <div className="text-2xl font-semibold tabular-nums">{value}</div>
@@ -44,7 +51,12 @@ function agentStateLabel(state: StreamOverlayAgent['state']): string {
   }
 }
 
-function AgentRow({ agent, now }: { agent: StreamOverlayAgent; now: number }): React.JSX.Element {
+const AgentRow = memo(function AgentRow({
+  agent
+}: {
+  agent: StreamOverlayAgent
+}): React.JSX.Element {
+  useUiLanguageRevision()
   const name = agent.agent.charAt(0).toUpperCase() + agent.agent.slice(1)
   return (
     <div className="flex min-w-0 items-center gap-2 text-[13px]">
@@ -58,26 +70,28 @@ function AgentRow({ agent, now }: { agent: StreamOverlayAgent; now: number }): R
       <span className="truncate">
         {name} · {agentStateLabel(agent.state)}
         <span className="text-muted-foreground">
-          {agent.tool ? ` · ${agent.tool}` : ''} · {formatElapsed(agent.since, now)}
+          {agent.tool ? ` · ${agent.tool}` : ''} · <ElapsedValue since={agent.since} />
         </span>
       </span>
     </div>
   )
-}
+})
 
-function StreamDeskSidebar({
-  dashboard,
-  now
+const StreamDeskSidebar = memo(function StreamDeskSidebar({
+  dashboard
 }: {
   dashboard: StreamDeskDashboard | null
-  now: number
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const stats = dashboard?.stats ?? null
   const live = stats?.live === true
   const agents = dashboard?.agents ?? []
-  const chatters = stats?.chatters ? [...stats.chatters].sort((a, b) => a.localeCompare(b)) : null
+  const rawChatters = stats?.chatters
+  const chatters = useMemo(
+    () => (rawChatters ? [...rawChatters].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) : null),
+    [rawChatters]
+  )
   return (
     // Why order-first below md: on the vertical chat screen the stats sit above chat, as on the old page.
     <aside className="order-first flex max-h-[40vh] min-h-0 flex-col border-b border-border bg-card md:order-none md:max-h-none md:border-b-0 md:border-l">
@@ -95,7 +109,7 @@ function StreamDeskSidebar({
           label={t('auto.components.streamDesk.inChat', 'In chat')}
         />
         <StatTile
-          value={live && stats.startedAt ? formatElapsed(stats.startedAt, now) : '–'}
+          value={live && stats.startedAt ? <ElapsedValue since={stats.startedAt} /> : '–'}
           label={t('auto.components.streamDesk.liveFor', 'Live for')}
         />
       </div>
@@ -106,7 +120,7 @@ function StreamDeskSidebar({
             {t('auto.components.streamDesk.noAgents', 'No agents running.')}
           </span>
         ) : (
-          agents.slice(0, 8).map((agent) => <AgentRow key={agent.id} agent={agent} now={now} />)
+          agents.slice(0, 8).map((agent) => <AgentRow key={agent.id} agent={agent} />)
         )}
       </div>
       <SectionLabel>{t('auto.components.streamDesk.chatters', 'In chat')}</SectionLabel>
@@ -139,7 +153,7 @@ function StreamDeskSidebar({
       </ul>
     </aside>
   )
-}
+})
 
 function renderTwitchModActions(message: TwitchChatMessage): React.JSX.Element {
   return <TwitchModMessageActions message={message} />
@@ -152,11 +166,9 @@ function renderTwitchModAuthor(message: TwitchChatMessage): React.JSX.Element {
 /** Chat tab: Twitch chat (with YouTube merged in) plus live stats, agents and chatters beside it. */
 export function StreamDeskChatTab({
   dashboard,
-  now,
   youtubeMessages
 }: {
   dashboard: StreamDeskDashboard | null
-  now: number
   youtubeMessages: readonly YouTubeChatMessage[]
 }): React.JSX.Element {
   return (
@@ -172,7 +184,7 @@ export function StreamDeskChatTab({
             />
           </div>
         </div>
-        <StreamDeskSidebar dashboard={dashboard} now={now} />
+        <StreamDeskSidebar dashboard={dashboard} />
       </div>
     </TwitchModProvider>
   )

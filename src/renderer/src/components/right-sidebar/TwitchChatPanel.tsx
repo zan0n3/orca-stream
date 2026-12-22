@@ -1,9 +1,10 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MessageSquare } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
+import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { normalizeTwitchChannel } from '../../../../shared/twitch-chat-channel'
 import type {
   TwitchChatConnectionStatus,
@@ -34,13 +35,14 @@ export function statusLabel(status: TwitchChatConnectionStatus): string {
   }
 }
 
-function TwitchChatMessageRow({
+const TwitchChatMessageRow = memo(function TwitchChatMessageRow({
   message,
   renderName
 }: {
   message: TwitchChatMessage
   renderName?: (message: TwitchChatMessage) => React.ReactNode
 }): React.JSX.Element {
+  useUiLanguageRevision()
   const name = renderName ? (
     renderName(message)
   ) : (
@@ -60,9 +62,13 @@ function TwitchChatMessageRow({
       {message.text}
     </p>
   )
-}
+})
 
-function YouTubeChatMessageRow({ message }: { message: YouTubeChatMessage }): React.JSX.Element {
+const YouTubeChatMessageRow = memo(function YouTubeChatMessageRow({
+  message
+}: {
+  message: YouTubeChatMessage
+}): React.JSX.Element {
   const t = useTranslate()
   return (
     <p className="break-words text-[13px] leading-snug text-foreground">
@@ -77,7 +83,7 @@ function YouTubeChatMessageRow({ message }: { message: YouTubeChatMessage }): Re
       {message.text}
     </p>
   )
-}
+})
 
 /** Chat tab of the Orca Stream panel; channel status and stream controls sit above the tabs. */
 export default function TwitchChatPanel({
@@ -113,11 +119,17 @@ export default function TwitchChatPanel({
   )
   const status = snapshot?.status ?? 'connecting'
 
-  useLayoutEffect(() => {
-    const element = scrollRef.current
-    if (element && followingRef.current) {
-      element.scrollTop = element.scrollHeight
+  useEffect(() => {
+    if (!followingRef.current) {
+      return
     }
+    const frame = requestAnimationFrame(() => {
+      const element = scrollRef.current
+      if (element && followingRef.current) {
+        element.scrollTop = element.scrollHeight
+      }
+    })
+    return () => cancelAnimationFrame(frame)
   }, [feed])
 
   const handleScroll = useCallback(() => {

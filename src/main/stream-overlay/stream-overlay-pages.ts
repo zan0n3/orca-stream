@@ -17,13 +17,12 @@ body {
 .agents { justify-content: flex-start; }
 .agent { display: flex; align-items: center; gap: 10px; }
 .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
-.state-working .dot { background: #4ade80; animation: pulse 1.4s ease-in-out infinite; }
+.state-working .dot { background: #4ade80; }
 .state-blocked .dot, .state-waiting .dot { background: #fbbf24; }
 .state-done .dot { background: #94a3b8; }
 .meta { opacity: 0.75; font-weight: 500; }
 .offline { opacity: 0.6; font-weight: 500; }
 .plat { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 4px; font-size: 15px; font-weight: 800; vertical-align: 2px; text-shadow: none; background: #ff0033; }
-@keyframes pulse { 50% { opacity: 0.35; } }
 `
 
 const SCRIPT = `
@@ -34,6 +33,8 @@ const SCRIPT = `
   const maxItems = Math.max(1, Math.min(50, Number(params.get('max')) || 12))
   const fadeSeconds = Math.max(0, Number(params.get('fade')) || 0)
   const shown = new Map()
+  const fadeTimers = new Map()
+  const agentRows = new Map()
   let agents = []
 
   const el = (tag, className, text) => {
@@ -44,21 +45,32 @@ const SCRIPT = `
   }
 
   const renderChat = (data) => {
-    const keep = new Set(data.messages.slice(-maxItems).map((m) => m.id))
+    const recent = data.messages.slice(-maxItems)
+    const keep = new Set(recent.map((m) => m.id))
     for (const [id, node] of shown) {
-      if (!keep.has(id)) { node.remove(); shown.delete(id) }
+      if (!keep.has(id)) {
+        const timer = fadeTimers.get(id)
+        if (timer) { clearTimeout(timer); fadeTimers.delete(id) }
+        node.remove()
+        shown.delete(id)
+      }
     }
-    for (const message of data.messages.slice(-maxItems)) {
+    const fragment = document.createDocumentFragment()
+    for (const message of recent) {
       if (shown.has(message.id)) continue
       const row = el('div', message.isAction ? 'item action' : 'item')
       if (message.platform === 'youtube') row.append(el('span', 'plat', 'YT'))
       const name = el('span', 'name', message.name)
       if (message.color) name.style.color = message.color
       row.append(name, document.createTextNode(message.isAction ? ' ' + message.text : ': ' + message.text))
-      root.append(row)
+      fragment.append(row)
       shown.set(message.id, row)
-      if (fadeSeconds > 0) setTimeout(() => row.classList.add('faded'), fadeSeconds * 1000)
+      if (fadeSeconds > 0) {
+        const timer = setTimeout(() => { fadeTimers.delete(message.id); row.classList.add('faded') }, fadeSeconds * 1000)
+        fadeTimers.set(message.id, timer)
+      }
     }
+    if (fragment.childNodes.length > 0) root.append(fragment)
   }
 
   const label = { working: 'Working', blocked: 'Needs input', waiting: 'Needs input', done: 'Done' }
@@ -68,25 +80,59 @@ const SCRIPT = `
     return s < 60 ? s + 's' : Math.floor(s / 60) + 'm'
   }
   const renderAgents = () => {
-    root.replaceChildren()
-    for (const agent of agents.slice(0, maxItems)) {
-      const row = el('div', 'item agent state-' + agent.state)
-      const text = el('span')
-      text.append(el('span', 'name', title(agent.agent)), document.createTextNode(' ' + label[agent.state]))
-      if (agent.tool) text.append(el('span', 'meta', ' · ' + agent.tool))
-      text.append(el('span', 'meta', ' · ' + elapsed(agent.since)))
-      row.append(el('span', 'dot'), text)
-      root.append(row)
+    const visible = agents.slice(0, maxItems)
+    const keep = new Set(visible.map((a) => a.id))
+    for (const [id, entry] of agentRows) {
+      if (!keep.has(id)) { entry.row.remove(); agentRows.delete(id) }
+    }
+    for (let i = 0; i < visible.length; i++) {
+      const agent = visible[i]
+      const elapsedText = ' · ' + elapsed(agent.since)
+      const signature = agent.agent + '|' + agent.state + '|' + (agent.tool || '')
+      let entry = agentRows.get(agent.id)
+      if (!entry || entry.signature !== signature) {
+        const row = el('div', 'item agent state-' + agent.state)
+        const text = el('span')
+        text.append(el('span', 'name', title(agent.agent)), document.createTextNode(' ' + label[agent.state]))
+        if (agent.tool) text.append(el('span', 'meta', ' · ' + agent.tool))
+        const elapsedNode = el('span', 'meta', elapsedText)
+        text.append(elapsedNode)
+        row.append(el('span', 'dot'), text)
+        if (entry) entry.row.replaceWith(row)
+        entry = { row, elapsedNode, lastElapsed: elapsedText, signature, since: agent.since }
+        agentRows.set(agent.id, entry)
+      } else {
+        entry.since = agent.since
+        if (entry.lastElapsed !== elapsedText) {
+          entry.elapsedNode.textContent = elapsedText
+          entry.lastElapsed = elapsedText
+        }
+      }
+      if (root.children[i] !== entry.row) {
+        root.insertBefore(entry.row, root.children[i] || null)
+      }
+    }
+  }
+  const tickAgents = () => {
+    if (agentRows.size === 0) return
+    for (const entry of agentRows.values()) {
+      const next = ' · ' + elapsed(entry.since)
+      if (entry.lastElapsed !== next) {
+        entry.elapsedNode.textContent = next
+        entry.lastElapsed = next
+      }
     }
   }
 
-  const source = new EventSource('/overlay/events' + location.search)
+  const eventParams = new URLSearchParams(location.search)
+  eventParams.set('page', page === 'chat' ? 'chat' : 'agents')
+  const source = new EventSource('/overlay/events?' + eventParams.toString())
   if (page === 'chat') {
     source.addEventListener('chat', (event) => renderChat(JSON.parse(event.data)))
   } else {
     root.classList.add('agents')
     source.addEventListener('agents', (event) => { agents = JSON.parse(event.data).agents; renderAgents() })
-    setInterval(renderAgents, 1000)
+    setInterval(tickAgents, 1000)
   }
 })()
 `

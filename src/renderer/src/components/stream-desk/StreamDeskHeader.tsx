@@ -1,18 +1,26 @@
-import React from 'react'
+import React, { memo } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { StreamPrivacyButton } from '../right-sidebar/StreamPrivacyButton'
 import type { TwitchStreamStats } from '../../../../shared/twitch-chat-types'
 import { formatElapsed } from './stream-desk-format'
+import { useNow } from './use-stream-desk-data'
 
-export function StreamDeskHeader({
+function ElapsedSpan({ since }: { since: number }): React.JSX.Element {
+  const now = useNow()
+  return (
+    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+      {formatElapsed(since, now)}
+    </span>
+  )
+}
+
+export const StreamDeskHeader = memo(function StreamDeskHeader({
   stats,
-  channel,
-  now
+  channel
 }: {
   stats: TwitchStreamStats | null
   channel: string
-  now: number
 }): React.JSX.Element {
   const t = useTranslate()
   const live = stats?.live === true
@@ -28,11 +36,7 @@ export function StreamDeskHeader({
           <span className="truncate text-base font-semibold">
             {channel || t('auto.components.streamDesk.noChannel', 'No channel set')}
           </span>
-          {live && stats.startedAt ? (
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {formatElapsed(stats.startedAt, now)}
-            </span>
-          ) : null}
+          {live && stats.startedAt ? <ElapsedSpan since={stats.startedAt} /> : null}
           {stats?.category ? (
             <span className="truncate text-xs text-muted-foreground">{stats.category}</span>
           ) : null}
@@ -44,4 +48,4 @@ export function StreamDeskHeader({
       <StreamPrivacyButton />
     </header>
   )
-}
+})

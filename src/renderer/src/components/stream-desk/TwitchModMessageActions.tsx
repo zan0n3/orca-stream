@@ -1,7 +1,6 @@
-import React from 'react'
+import React, { memo } from 'react'
 import { Clock, MoreHorizontal, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import type { TwitchChatMessage } from '../../../../shared/twitch-chat-types'
 import { useTwitchMod } from './twitch-mod-context'
@@ -18,27 +17,21 @@ function ActionButton({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={label}
-          disabled={disabled}
-          onClick={onClick}
-        >
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
   )
 }
 
 /** Hover actions on a chat row: delete, 10 minute timeout, and the full user card. */
-export function TwitchModMessageActions({
+export const TwitchModMessageActions = memo(function TwitchModMessageActions({
   message
 }: {
   message: TwitchChatMessage
@@ -72,10 +65,14 @@ export function TwitchModMessageActions({
       </ActionButton>
     </span>
   )
-}
+})
 
 /** A chatter's name that opens their user card while mod tools are available. */
-export function TwitchModChatterName({ login }: { login: string }): React.JSX.Element {
+export const TwitchModChatterName = memo(function TwitchModChatterName({
+  login
+}: {
+  login: string
+}): React.JSX.Element {
   const mod = useTwitchMod()
   if (!mod || login === mod.selfLogin) {
     return <span className="truncate">{login}</span>
@@ -89,10 +86,10 @@ export function TwitchModChatterName({ login }: { login: string }): React.JSX.El
       {login}
     </button>
   )
-}
+})
 
 /** A message's author name; clicking it opens their mod card (ban, timeout, warn, roles). */
-export function TwitchModMessageAuthor({
+export const TwitchModMessageAuthor = memo(function TwitchModMessageAuthor({
   message
 }: {
   message: TwitchChatMessage
@@ -110,4 +107,4 @@ export function TwitchModMessageAuthor({
       {message.displayName}
     </button>
   )
-}
+})

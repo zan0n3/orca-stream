@@ -105,16 +105,38 @@ export const DIALOG_OPEN_SCRIPT = String.raw`(() => {
   return openDialog() !== null
 })()`
 
-/** Lists clips on the page as { id, title, duration } (duration is "" until generated). */
-export const LIST_CLIPS_SCRIPT = String.raw`(() => {
-  ${PAGE_HELPERS}
-  return clipIds().slice(0, 40).map((id) => {
-    const row = clipRow(id)
-    const link = document.querySelector('a[href="/song/' + id + '"]')
-    const duration = row ? ([...row.querySelectorAll('*')].map((el) => el.childElementCount === 0 ? el.textContent.trim() : '').find((text) => /^\d{1,2}:\d{2}$/.test(text)) ?? '') : ''
-    return { id, title: (link?.innerText ?? '').trim(), duration }
-  })
-})()`
+/** Lists clips not in `excludeIds` as { id, title, duration } without forcing layout reflows. */
+export function listClipsScript(excludeIds: readonly string[] = []): string {
+  return String.raw`(() => {
+    ${PAGE_HELPERS}
+    const skip = new Set(${JSON.stringify(excludeIds)})
+    const findDuration = (row) => {
+      if (!row) return ''
+      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+      let node
+      while ((node = walker.nextNode())) {
+        const text = node.nodeValue ? node.nodeValue.trim() : ''
+        if (/^\d{1,2}:\d{2}$/.test(text)) return text
+      }
+      return ''
+    }
+    const seen = new Set()
+    const out = []
+    for (const link of document.querySelectorAll('a[href^="/song/"]')) {
+      const href = link.getAttribute('href')
+      if (!href) continue
+      const id = href.slice(6)
+      if (seen.has(id)) continue
+      seen.add(id)
+      if (seen.size > 40) break
+      if (skip.has(id)) continue
+      let row = link
+      while (row && row.querySelectorAll('[aria-label="More options"]').length !== 1) row = row.parentElement
+      out.push({ id, title: (link.textContent ?? '').trim(), duration: findDuration(row) })
+    }
+    return out
+  })()`
+}
 
 export function togglePlayScript(id: string): string {
   return String.raw`(async () => {

@@ -35,21 +35,20 @@ export function TwitchModProvider({ children }: { children: React.ReactNode }): 
   return (
     <TwitchModContext.Provider value={value}>
       {children}
-      {value ? (
-        <>
-          <TwitchModUserDialog
-            key={user?.login ?? ''}
-            mod={value}
-            target={user}
-            onOpenChange={(open) => !open && setUser(null)}
-          />
-          <TwitchBlockedTermsDialog
-            key={terms ? 'open' : 'closed'}
-            mod={value}
-            prefill={terms?.prefill ?? null}
-            onOpenChange={(open) => !open && setTerms(null)}
-          />
-        </>
+      {value && user ? (
+        <TwitchModUserDialog
+          key={user.login}
+          mod={value}
+          target={user}
+          onOpenChange={(open) => !open && setUser(null)}
+        />
+      ) : null}
+      {value && terms ? (
+        <TwitchBlockedTermsDialog
+          mod={value}
+          prefill={terms.prefill}
+          onOpenChange={(open) => !open && setTerms(null)}
+        />
       ) : null}
     </TwitchModContext.Provider>
   )

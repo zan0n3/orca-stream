@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, type WebContents } from 'electron'
 import { writePluginFileAtomically } from '../plugins/installation/plugin-atomic-file-write'
 import type { Store } from '../persistence/loading-store/store'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
@@ -10,13 +10,15 @@ import {
   buildStreamOverlayUrl,
   normalizeStreamOverlayPort,
   type StreamDeskDashboard,
+  type StreamOverlayAgent,
   type StreamOverlayPage,
   type StreamOverlayStatus
 } from '../../shared/stream-overlay'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import {
   nextStreamOverlayAgentExpiry,
-  projectStreamOverlayAgents
+  projectStreamOverlayAgents,
+  sameProjectedStreamOverlayAgents
 } from '../stream-overlay/stream-overlay-agents'
 import { setStreamPrivacy } from './stream-privacy'
 import { setStreamMode } from './stream-mode'
@@ -29,6 +31,7 @@ import {
 import {
   getTwitchChatSnapshot,
   getTwitchStreamStats,
+  setTwitchStatsDemand,
   subscribeTwitchChatSnapshots,
   subscribeTwitchStreamStats
 } from './twitch-chat'
@@ -77,37 +80,31 @@ function getAgentsPayload(): { agents: ReturnType<typeof projectStreamOverlayAge
   return { agents: projectStreamOverlayAgents(agentHookServer.getStatusSnapshot(), Date.now()) }
 }
 
-// Why files: a hotkey or the stream launcher script can call these without the token in its own config.
-function controlUrlFiles(): { privacy: string; live: string } {
-  const userData = app.getPath('userData')
-  return {
-    privacy: path.join(userData, 'stream-privacy-url'),
-    live: path.join(userData, 'stream-live-url')
-  }
-}
-
 async function writeControlUrlFiles(
   status: StreamOverlayStatus,
   token: string | undefined
 ): Promise<void> {
-  const files = controlUrlFiles()
+  // Why files: a hotkey or the stream launcher script can call these without the token in its own config.
+  const userData = app.getPath('userData')
+  const privacy = path.join(userData, 'stream-privacy-url')
+  const live = path.join(userData, 'stream-live-url')
   if (status.state === 'listening' && token) {
     const base = `http://127.0.0.1:${status.port}`
     const query = `token=${encodeURIComponent(token)}`
     // Why 0600: the URLs carry the overlay token.
     await writePluginFileAtomically(
-      files.privacy,
+      privacy,
       `${base}${STREAM_PRIVACY_PATH}?${query}&action=toggle\n`,
-      { mode: 0o600 }
+      {
+        mode: 0o600
+      }
     )
-    await writePluginFileAtomically(
-      files.live,
-      `${base}${STREAM_MODE_PATH}?${query}&action=start\n`,
-      { mode: 0o600 }
-    )
+    await writePluginFileAtomically(live, `${base}${STREAM_MODE_PATH}?${query}&action=start\n`, {
+      mode: 0o600
+    })
   } else {
-    await rm(files.privacy, { force: true })
-    await rm(files.live, { force: true })
+    await rm(privacy, { force: true })
+    await rm(live, { force: true })
   }
 }
 
@@ -129,10 +126,6 @@ function broadcast(channel: string, payload: unknown): void {
   }
 }
 
-function getDashboard(): StreamDeskDashboard {
-  return { stats: getTwitchStreamStats(), agents: getAgentsPayload().agents }
-}
-
 function applySettings(store: Store, overlay: StreamOverlayServer, settings: GlobalSettings): void {
   if (settings.experimentalStreamOverlay !== true) {
     void overlay.stop()
@@ -146,13 +139,36 @@ function applySettings(store: Store, overlay: StreamOverlayServer, settings: Glo
     )
     return
   }
+  const port = normalizeStreamOverlayPort(settings.streamOverlayPort)
+  const current = overlay.getStatus()
   overlay.setToken(settings.streamOverlayToken)
-  writePrivacyUrlFile(overlay.getStatus(), settings.streamOverlayToken)
-  void overlay.start(normalizeStreamOverlayPort(settings.streamOverlayPort))
+  if (current.state === 'listening' && current.port === port) {
+    writePrivacyUrlFile(current, settings.streamOverlayToken)
+  }
+  void overlay.start(port)
 }
 
 export function registerStreamOverlayHandlers(store: Store): void {
   disposeStreamOverlay()
+  // Why per watcher: only windows that opened Stream Desk need dashboard IPC updates.
+  const dashboardWatchers = new Map<number, { contents: WebContents; onDestroyed: () => void }>()
+  let lastAgents: StreamOverlayAgent[] | null = null
+
+  const sendDashboard = (dashboard: StreamDeskDashboard): void => {
+    for (const [id, entry] of dashboardWatchers) {
+      if (entry.contents.isDestroyed()) {
+        dashboardWatchers.delete(id)
+        continue
+      }
+      entry.contents.send('streamOverlay:dashboardChanged', dashboard)
+    }
+  }
+
+  let overlayRef: StreamOverlayServer | null = null
+  const syncStatsDemand = (): void => {
+    setTwitchStatsDemand(Boolean(overlayRef?.hasClients('stats')) || dashboardWatchers.size > 0)
+  }
+
   const overlay = new StreamOverlayServer({
     getChat: () => toCombinedChatPayload(getTwitchChatSnapshot()),
     getAgents: getAgentsPayload,
@@ -162,29 +178,57 @@ export function registerStreamOverlayHandlers(store: Store): void {
     onStatusChange: (status) => {
       broadcast('streamOverlay:statusChanged', status)
       writePrivacyUrlFile(status, store.getSettings().streamOverlayToken)
+    },
+    onClientsChange: () => {
+      syncStatsDemand()
+      if (overlay.hasClients('agents')) {
+        publishAgents()
+      }
     }
   })
+  overlayRef = overlay
 
   // Why: "done" rows age out by time, not by a hook event, so republish when the next one expires.
   let expiryTimer: ReturnType<typeof setTimeout> | null = null
-  // Why both: OBS browser sources read the overlay server; the stream desk window reads IPC.
-  const publishAgents = (): void => {
-    overlay.publishAgents(getAgentsPayload())
-    broadcast('streamOverlay:dashboardChanged', getDashboard())
-    if (expiryTimer) {
-      clearTimeout(expiryTimer)
-      expiryTimer = null
-    }
-    const now = Date.now()
-    const expiry = nextStreamOverlayAgentExpiry(agentHookServer.getStatusSnapshot(), now)
-    if (expiry !== null) {
+  // Why demand-gated: skip snapshotting, hashing, and IPC when no OBS source or Stream Desk is watching.
+  const scheduleExpiry = (
+    snapshot: ReturnType<typeof agentHookServer.getStatusSnapshot>,
+    now: number
+  ): void => {
+    const expiry = nextStreamOverlayAgentExpiry(snapshot, now)
+    if (expiry !== null && !expiryTimer) {
       expiryTimer = setTimeout(publishAgents, expiry - now)
       expiryTimer.unref?.()
     }
   }
+  const publishAgents = (): void => {
+    if (expiryTimer) {
+      clearTimeout(expiryTimer)
+      expiryTimer = null
+    }
+    const wantOverlay = overlay.hasClients('agents')
+    const wantDashboard = dashboardWatchers.size > 0
+    if (!wantOverlay && !wantDashboard) {
+      lastAgents = null
+      return
+    }
+    const now = Date.now()
+    const snapshot = agentHookServer.getStatusSnapshot()
+    const agents = projectStreamOverlayAgents(snapshot, now)
+    if (!sameProjectedStreamOverlayAgents(lastAgents, agents)) {
+      lastAgents = agents
+      if (wantOverlay) {
+        overlay.publishAgents({ agents })
+      }
+      if (wantDashboard) {
+        sendDashboard({ stats: getTwitchStreamStats(), agents })
+      }
+    }
+    scheduleExpiry(snapshot, now)
+  }
   let agentTimer: ReturnType<typeof setTimeout> | null = null
   const publishAgentsSoon = (): void => {
-    if (agentTimer) {
+    if (agentTimer || (!overlay.hasClients('agents') && dashboardWatchers.size === 0)) {
       return
     }
     agentTimer = setTimeout(() => {
@@ -193,17 +237,22 @@ export function registerStreamOverlayHandlers(store: Store): void {
     }, AGENT_PUBLISH_THROTTLE_MS)
     agentTimer.unref?.()
   }
-  publishAgents()
 
-  const unsubscribeChat = subscribeTwitchChatSnapshots((snapshot) =>
-    overlay.publishChat(toCombinedChatPayload(snapshot))
-  )
-  const unsubscribeYouTube = subscribeYouTubeChatMessages(() =>
-    overlay.publishChat(toCombinedChatPayload(getTwitchChatSnapshot()))
-  )
+  const unsubscribeChat = subscribeTwitchChatSnapshots((snapshot) => {
+    if (overlay.hasClients('chat')) {
+      overlay.publishChat(toCombinedChatPayload(snapshot))
+    }
+  })
+  const unsubscribeYouTube = subscribeYouTubeChatMessages(() => {
+    if (overlay.hasClients('chat')) {
+      overlay.publishChat(toCombinedChatPayload(getTwitchChatSnapshot()))
+    }
+  })
   const unsubscribeStats = subscribeTwitchStreamStats((stats) => {
     overlay.publishStats({ stats })
-    broadcast('streamOverlay:dashboardChanged', getDashboard())
+    if (dashboardWatchers.size > 0) {
+      sendDashboard({ stats, agents: lastAgents ?? getAgentsPayload().agents })
+    }
   })
   const unsubscribeAgents = agentHookServer.subscribeStatusChanges(publishAgentsSoon)
   const unsubscribeSettings = store.onSettingsChanged((updates, settings) => {
@@ -228,7 +277,25 @@ export function registerStreamOverlayHandlers(store: Store): void {
   ipcMain.removeHandler('streamOverlay:getStatus')
   ipcMain.removeHandler('streamOverlay:getDashboard')
   ipcMain.handle('streamOverlay:getStatus', (): StreamOverlayStatus => overlay.getStatus())
-  ipcMain.handle('streamOverlay:getDashboard', (): StreamDeskDashboard => getDashboard())
+  ipcMain.handle('streamOverlay:getDashboard', (event): StreamDeskDashboard => {
+    const contents = event.sender
+    if (!dashboardWatchers.has(contents.id)) {
+      const onDestroyed = (): void => {
+        if (dashboardWatchers.delete(contents.id)) {
+          syncStatsDemand()
+        }
+      }
+      dashboardWatchers.set(contents.id, { contents, onDestroyed })
+      contents.once('destroyed', onDestroyed)
+      syncStatsDemand()
+    }
+    const now = Date.now()
+    const snapshot = agentHookServer.getStatusSnapshot()
+    const agents = projectStreamOverlayAgents(snapshot, now)
+    lastAgents = agents
+    scheduleExpiry(snapshot, now)
+    return { stats: getTwitchStreamStats(), agents }
+  })
 
   teardown = () => {
     unsubscribeChat()
@@ -236,6 +303,13 @@ export function registerStreamOverlayHandlers(store: Store): void {
     unsubscribeStats()
     unsubscribeAgents()
     unsubscribeSettings()
+    for (const entry of dashboardWatchers.values()) {
+      if (!entry.contents.isDestroyed()) {
+        entry.contents.removeListener('destroyed', entry.onDestroyed)
+      }
+    }
+    dashboardWatchers.clear()
+    setTwitchStatsDemand(false)
     if (expiryTimer) {
       clearTimeout(expiryTimer)
     }

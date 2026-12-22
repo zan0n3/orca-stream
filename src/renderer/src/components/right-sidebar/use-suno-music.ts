@@ -147,6 +147,7 @@ export function useSunoPreview(): {
 } {
   const [preview, setPreview] = useState<{ file: string; url: string } | null>(null)
   const urlRef = useRef<string | null>(null)
+  const requestIdRef = useRef(0)
 
   const release = useCallback(() => {
     if (urlRef.current) {
@@ -157,25 +158,44 @@ export function useSunoPreview(): {
 
   const open = useCallback(
     (fileName: string) => {
+      const requestId = ++requestIdRef.current
       void window.api.sunoMusic
         .readTrack(fileName)
         .then((bytes) => {
+          if (requestId !== requestIdRef.current) {
+            return
+          }
           release()
-          const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)]))
+          const blobPart =
+            bytes.buffer instanceof ArrayBuffer
+              ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+              : new Uint8Array(bytes)
+          const url = URL.createObjectURL(new Blob([blobPart]))
           urlRef.current = url
           setPreview({ file: fileName, url })
         })
-        .catch((error: unknown) => toast.error(errorMessage(error)))
+        .catch((error: unknown) => {
+          if (requestId === requestIdRef.current) {
+            toast.error(errorMessage(error))
+          }
+        })
     },
     [release]
   )
 
   const close = useCallback(() => {
+    requestIdRef.current += 1
     release()
     setPreview(null)
   }, [release])
 
-  useEffect(() => release, [release])
+  useEffect(
+    () => () => {
+      requestIdRef.current += 1
+      release()
+    },
+    [release]
+  )
 
   return { file: preview?.file ?? null, url: preview?.url ?? null, open, close }
 }

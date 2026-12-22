@@ -25,8 +25,9 @@ import { TwitchChatHistoryStore } from '../twitch/twitch-chat-history-store'
 
 // Why: busy channels post many lines per second; coalesce into one full snapshot per window.
 const BROADCAST_THROTTLE_MS = 100
-// Why: Twitch's viewer count itself only updates every minute or so.
+// Why: Twitch's viewer count itself only updates every minute or so; poll slower while offline.
 const STATS_POLL_MS = 30_000
+const STATS_OFFLINE_POLL_MS = 120_000
 const STATS_MAX_BACKOFF_MS = 5 * 60_000
 
 const twitchFetch: TwitchFetch = (url, init) => net.fetch(url, init)
@@ -40,10 +41,28 @@ let stats: TwitchStreamStats | null = null
 let statsTimer: ReturnType<typeof setTimeout> | null = null
 let statsDelayMs = STATS_POLL_MS
 let statsGeneration = 0
+let statsDemanded = false
 const statsListeners = new Set<(stats: TwitchStreamStats | null) => void>()
 
 export function getTwitchStreamStats(): TwitchStreamStats | null {
   return stats
+}
+
+/** Enables or pauses Helix stats polling so offline/idle sessions do not poll Twitch every 30s. */
+export function setTwitchStatsDemand(demanded: boolean): void {
+  if (statsDemanded === demanded) {
+    return
+  }
+  statsDemanded = demanded
+  if (demanded) {
+    void refreshStats()
+  } else {
+    statsGeneration += 1
+    if (statsTimer) {
+      clearTimeout(statsTimer)
+      statsTimer = null
+    }
+  }
 }
 
 /** Viewer/follower/chatter numbers for the stream chat dashboard; null while signed out. */
@@ -78,12 +97,15 @@ async function refreshStats(): Promise<void> {
     clearTimeout(statsTimer)
     statsTimer = null
   }
+  if (!statsDemanded) {
+    return
+  }
   const generation = ++statsGeneration
   try {
     const next = sender ? await fetchTwitchStreamStats(twitchFetch, sender) : null
-    if (generation === statsGeneration) {
+    if (generation === statsGeneration && statsDemanded) {
       setStats(next)
-      statsDelayMs = STATS_POLL_MS
+      statsDelayMs = next?.live ? STATS_POLL_MS : STATS_OFFLINE_POLL_MS
       if (next) {
         scheduleStats(statsDelayMs)
       }
@@ -94,7 +116,7 @@ async function refreshStats(): Promise<void> {
       '[twitch-chat] could not refresh stream stats:',
       error instanceof Error ? error.message : error
     )
-    if (generation === statsGeneration) {
+    if (generation === statsGeneration && statsDemanded) {
       statsDelayMs = Math.min(statsDelayMs * 2, STATS_MAX_BACKOFF_MS)
       scheduleStats(statsDelayMs)
     }
@@ -266,5 +288,6 @@ export function disposeTwitchChat(): void {
   }
   statsDelayMs = STATS_POLL_MS
   statsGeneration += 1
+  statsDemanded = false
   stats = null
 }

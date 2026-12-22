@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { useWindowStreamVisible } from '@/lib/window-activity/use-window-stream-visibility'
 import type {
   StreamAudioCheckId,
   StreamAudioCheckResult,
@@ -33,6 +34,7 @@ export function useStreamAudio(): {
   runCheck: (id: StreamAudioCheckId) => Promise<void>
 } {
   const api = window.api.streamAudio
+  const visible = useWindowStreamVisible()
   const [state, setState] = useState<StreamAudioState>(DISCONNECTED)
   const [running, setRunning] = useState<StreamAudioCheckId | null>(null)
   const [results, setResults] = useState<
@@ -40,14 +42,20 @@ export function useStreamAudio(): {
   >({})
 
   useEffect(() => {
+    if (!visible) {
+      return
+    }
     let cancelled = false
     const offState = api.onChanged(setState)
     const offLevels = api.onLevels(setStreamAudioLevels)
-    void api.watch().then((next) => {
-      if (!cancelled) {
-        setState(next)
-      }
-    })
+    void api.watch().then(
+      (next) => {
+        if (!cancelled) {
+          setState(next)
+        }
+      },
+      () => {}
+    )
     return () => {
       cancelled = true
       offState()
@@ -55,7 +63,7 @@ export function useStreamAudio(): {
       setStreamAudioLevels({})
       void api.unwatch()
     }
-  }, [api])
+  }, [api, visible])
 
   const setVolume = useCallback((inputName: string, volumeDb: number) => {
     void window.api.streamAudio

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Copy, Loader2, Music, Piano, RotateCcw, Sparkles, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -82,10 +82,40 @@ export function SunoSongWriter({
   const [draft, setDraftState] = useState<SunoSongDraft | null>(stored.draft)
   const [feedback, setFeedback] = useState('')
   const [writing, setWriting] = useState<'lyrics' | 'instrumental' | null>(null)
+  const pendingSaveRef = useRef<StoredDraft | null>(null)
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const scheduleStoreDraft = (value: StoredDraft): void => {
+    pendingSaveRef.current = value
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+    }
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null
+      if (pendingSaveRef.current) {
+        storeDraft(pendingSaveRef.current)
+        pendingSaveRef.current = null
+      }
+    }, 350)
+  }
+
+  useEffect(
+    () => () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current)
+        saveTimerRef.current = null
+      }
+      if (pendingSaveRef.current) {
+        storeDraft(pendingSaveRef.current)
+        pendingSaveRef.current = null
+      }
+    },
+    []
+  )
 
   const setDraft = (next: SunoSongDraft | null, nextIdea = idea): void => {
     setDraftState(next)
-    storeDraft({ idea: nextIdea, draft: next })
+    scheduleStoreDraft({ idea: nextIdea, draft: next })
   }
 
   const write = async (revise: boolean, instrumentalRequest = false): Promise<void> => {
@@ -140,7 +170,7 @@ export function SunoSongWriter({
           )}
           onChange={(event) => {
             setIdea(event.target.value)
-            storeDraft({ idea: event.target.value, draft })
+            scheduleStoreDraft({ idea: event.target.value, draft })
           }}
         />
         <div className="flex flex-wrap gap-2">

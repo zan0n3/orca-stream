@@ -1,11 +1,15 @@
-import React from 'react'
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Circle, Loader2, MonitorPlay, Radio } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { streamHealth, type StreamPreviewState } from '../../../../shared/stream-preview'
+import {
+  streamHealth,
+  type StreamPreviewFrame,
+  type StreamPreviewState
+} from '../../../../shared/stream-preview'
 import { formatBitrate, formatPercent, formatTimecode } from './stream-desk-format'
 import { useStreamPreview } from './use-stream-desk-data'
 
@@ -55,7 +59,11 @@ function rateTone(part: number, total: number): 'warn' | 'bad' | undefined {
   return rate >= 0.05 ? 'bad' : rate >= 0.01 ? 'warn' : undefined
 }
 
-function StreamMetrics({ state }: { state: StreamPreviewState }): React.JSX.Element {
+const StreamMetrics = memo(function StreamMetrics({
+  state
+}: {
+  state: StreamPreviewState
+}): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const health = streamHealth(state)
@@ -90,24 +98,49 @@ function StreamMetrics({ state }: { state: StreamPreviewState }): React.JSX.Elem
       />
     </div>
   )
-}
+})
 
 /** Stream tab: what viewers see right now (OBS program output), output health and scene switching. */
-export function StreamDeskPreviewTab({ now }: { now: number }): React.JSX.Element {
+export function StreamDeskPreviewTab(): React.JSX.Element {
   const t = useTranslate()
-  const { state, frame, available, setScene } = useStreamPreview()
-  const stale = frame !== null && now - frame.capturedAt > STALE_FRAME_MS
+  const imgRef = useRef<HTMLImageElement>(null)
+  const staleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [hasFrame, setHasFrame] = useState(false)
+  const [stale, setStale] = useState(false)
+  // Why direct img.src mutation: avoids re-rendering metrics and scene buttons on every preview frame.
+  const handleFrame = useCallback((next: StreamPreviewFrame) => {
+    if (imgRef.current) {
+      imgRef.current.src = next.dataUrl
+    }
+    setHasFrame((prev) => (prev ? prev : true))
+    setStale((prev) => (prev ? false : prev))
+    if (staleTimerRef.current) {
+      clearTimeout(staleTimerRef.current)
+    }
+    staleTimerRef.current = setTimeout(() => {
+      staleTimerRef.current = null
+      setStale(true)
+    }, STALE_FRAME_MS)
+  }, [])
+  useEffect(
+    () => () => {
+      if (staleTimerRef.current) {
+        clearTimeout(staleTimerRef.current)
+      }
+    },
+    []
+  )
+  const { state, available, setScene } = useStreamPreview(handleFrame)
   return (
     <div className="scrollbar-sleek h-full space-y-4 overflow-y-auto p-4">
       <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-border bg-muted">
-        {frame ? (
-          <img
-            src={frame.dataUrl}
-            alt={t('auto.components.streamDesk.previewAlt', 'What viewers see on stream')}
-            className={cn('size-full object-contain', stale && 'opacity-50')}
-            draggable={false}
-          />
-        ) : (
+        <img
+          ref={imgRef}
+          alt={t('auto.components.streamDesk.previewAlt', 'What viewers see on stream')}
+          className={cn('size-full object-contain', !hasFrame && 'hidden', stale && 'opacity-50')}
+          draggable={false}
+        />
+        {!hasFrame ? (
           <div className="flex size-full flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground">
             {state.connected || !available ? (
               <MonitorPlay className="size-6 opacity-60" />
@@ -129,7 +162,7 @@ export function StreamDeskPreviewTab({ now }: { now: number }): React.JSX.Elemen
             </span>
             {state.error ? <span className="text-xs">{state.error}</span> : null}
           </div>
-        )}
+        ) : null}
         <div className="absolute top-2 left-2 flex items-center gap-1.5">
           {state.streaming ? (
             <Badge variant="destructive">

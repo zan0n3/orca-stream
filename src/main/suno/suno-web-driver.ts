@@ -9,9 +9,9 @@ import {
 } from '../../shared/suno-music'
 import {
   DIALOG_OPEN_SCRIPT,
-  LIST_CLIPS_SCRIPT,
   downloadMp3Script,
   fillAndCreateScript,
+  listClipsScript,
   togglePlayScript
 } from './suno-page-scripts'
 
@@ -185,6 +185,8 @@ export class SunoWebDriver {
 
   private async watch(first: WebContents, before: Set<string>, title: string): Promise<void> {
     const startedAt = Date.now()
+    const pollScript = listClipsScript([...before])
+    let lastClipsJson = ''
     let page: WebContents | null = first
     try {
       while (Date.now() - startedAt < GENERATION_TIMEOUT_MS) {
@@ -193,14 +195,18 @@ export class SunoWebDriver {
         if (!page || page.isDestroyed()) {
           page = await this.reattachPage()
           if (!page) {
-            this.setJob({ ...this.job, error: TAB_CLOSED })
+            if (this.job.error !== TAB_CLOSED) {
+              this.setJob({ ...this.job, error: TAB_CLOSED })
+            }
             continue
           }
-          this.setJob({ ...this.job, error: null })
+          if (this.job.error !== null) {
+            this.setJob({ ...this.job, error: null })
+          }
         }
         let clips: PageClip[]
         try {
-          clips = await runPageScript<PageClip[]>(page, LIST_CLIPS_SCRIPT, LIST_SCRIPT_TIMEOUT_MS)
+          clips = await runPageScript<PageClip[]>(page, pollScript, LIST_SCRIPT_TIMEOUT_MS)
         } catch {
           // The page is mid-navigation; read it on the next poll.
           continue
@@ -210,18 +216,22 @@ export class SunoWebDriver {
         const fresh = clips
           .filter((clip) => !before.has(clip.id) && clip.title.trim().toLowerCase() === wanted)
           .slice(0, TAKES_PER_CREATE)
-        this.setJob({
-          ...this.job,
-          clips: fresh.map((clip) => ({
-            id: clip.id,
-            title: clip.title || title,
-            duration: clip.duration,
-            ready: clip.duration !== '',
-            downloaded: false
-          }))
-        })
-        if (fresh.length >= TAKES_PER_CREATE && fresh.every((clip) => clip.duration !== '')) {
-          this.setJob({ ...this.job, phase: 'ready' })
+        const nextClips = fresh.map((clip) => ({
+          id: clip.id,
+          title: clip.title || title,
+          duration: clip.duration,
+          ready: clip.duration !== '',
+          downloaded: false
+        }))
+        const nextClipsJson = JSON.stringify(nextClips)
+        const allReady =
+          fresh.length >= TAKES_PER_CREATE && fresh.every((clip) => clip.duration !== '')
+        const nextPhase = allReady ? 'ready' : this.job.phase
+        if (nextPhase !== this.job.phase || nextClipsJson !== lastClipsJson) {
+          lastClipsJson = nextClipsJson
+          this.setJob({ ...this.job, phase: nextPhase, clips: nextClips })
+        }
+        if (allReady) {
           return
         }
       }

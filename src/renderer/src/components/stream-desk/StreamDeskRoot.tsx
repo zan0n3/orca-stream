@@ -10,7 +10,7 @@ import { StreamDeskChatTab } from './StreamDeskChatTab'
 import { StreamDeskHeader } from './StreamDeskHeader'
 import { StreamDeskPreviewTab } from './StreamDeskPreviewTab'
 import { StreamDeskYouTubeTab } from './StreamDeskYouTubeTab'
-import { useNow, useStreamDeskDashboard } from './use-stream-desk-data'
+import { useStreamDeskDashboard } from './use-stream-desk-data'
 import { useYouTubeChat } from './use-youtube-chat'
 
 const STREAM_DESK_TABS = ['chat', 'youtube', 'suno', 'audio', 'stream'] as const
@@ -31,7 +31,6 @@ export function StreamDeskRoot(): React.JSX.Element {
   const t = useTranslate()
   const [tab, setTab] = useState<StreamDeskTab>(readStoredTab)
   const dashboard = useStreamDeskDashboard()
-  const now = useNow()
   // Why here: YouTube messages must keep flowing into the Chat tab while another tab is open.
   const youtube = useYouTubeChat()
   const rawChannel = useAppStore((s) => s.settings?.twitchChatChannel ?? '')
@@ -47,7 +46,7 @@ export function StreamDeskRoot(): React.JSX.Element {
   }
   return (
     <div className="flex h-screen min-h-0 flex-col bg-background text-foreground">
-      <StreamDeskHeader stats={dashboard?.stats ?? null} channel={channel} now={now} />
+      <StreamDeskHeader stats={dashboard?.stats ?? null} channel={channel} />
       <div className="flex shrink-0 items-center border-b border-border px-4 py-1">
         <Tabs value={tab} onValueChange={selectTab}>
           <TabsList variant="line" className="h-9">
@@ -76,7 +75,7 @@ export function StreamDeskRoot(): React.JSX.Element {
       </div>
       <main className="min-h-0 flex-1">
         {tab === 'chat' ? (
-          <StreamDeskChatTab dashboard={dashboard} now={now} youtubeMessages={youtube.messages} />
+          <StreamDeskChatTab dashboard={dashboard} youtubeMessages={youtube.messages} />
         ) : tab === 'youtube' ? (
           <StreamDeskYouTubeTab state={youtube.state} />
         ) : tab === 'suno' ? (
@@ -89,7 +88,7 @@ export function StreamDeskRoot(): React.JSX.Element {
           </div>
         ) : (
           <div className="mx-auto h-full max-w-5xl">
-            <StreamDeskPreviewTab now={now} />
+            <StreamDeskPreviewTab />
           </div>
         )}
       </main>

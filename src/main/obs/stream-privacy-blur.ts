@@ -62,29 +62,45 @@ export class StreamPrivacyBlur {
     let session: ObsSession | null = null
     try {
       session = await this.options.openSession()
-      const sources = screenCaptureInputs(await session.request('GetInputList'))
+      const [inputsResponse, sceneResponse, canvas] = enabled
+        ? await Promise.all([
+            session.request('GetInputList'),
+            session.request('GetCurrentProgramScene'),
+            session.request('GetVideoSettings')
+          ])
+        : [await session.request('GetInputList'), null, null]
+      const sources = screenCaptureInputs(inputsResponse)
       if (sources.length === 0) {
         throw new Error('OBS has no screen or window capture source to blur.')
       }
-      const scene = payloadString(await session.request('GetCurrentProgramScene'), 'sceneName')
-      const canvas = await session.request('GetVideoSettings')
-      for (const source of sources) {
-        await this.ensureFilters(session, source)
-        if (enabled) {
-          await this.sizeRestoreFilter(session, scene, source, canvas)
-        }
-        // Why this order: the stretch filter alone is a no-op, so the source never flashes small.
-        const order = enabled
-          ? [BLUR_UP_FILTER, BLUR_DOWN_FILTER]
-          : [BLUR_DOWN_FILTER, BLUR_UP_FILTER]
-        for (const filterName of order) {
-          await session.request('SetSourceFilterEnabled', {
-            sourceName: source,
-            filterName,
-            filterEnabled: enabled
-          })
-        }
-      }
+      const scene = sceneResponse ? payloadString(sceneResponse, 'sceneName') : null
+      // Why hoist scene items: avoids repeating GetSceneItemList for every screen-capture source.
+      const sceneItems =
+        enabled && scene
+          ? await session
+              .request('GetSceneItemList', { sceneName: scene })
+              .then((items) => (Array.isArray(items.sceneItems) ? items.sceneItems : []))
+          : []
+      const activeSession = session
+      await Promise.all(
+        sources.map(async (source) => {
+          await this.ensureFilters(activeSession, source)
+          if (enabled && canvas) {
+            await this.sizeRestoreFilter(activeSession, sceneItems, source, canvas)
+          }
+          // Why this order: the stretch filter alone is a no-op, so the source never flashes small.
+          const order = enabled
+            ? [BLUR_UP_FILTER, BLUR_DOWN_FILTER]
+            : [BLUR_DOWN_FILTER, BLUR_UP_FILTER]
+          for (const filterName of order) {
+            await activeSession.request('SetSourceFilterEnabled', {
+              sourceName: source,
+              filterName,
+              filterEnabled: enabled
+            })
+          }
+        })
+      )
       this.setState({ enabled, busy: false, error: null })
     } catch (error) {
       this.setState({
@@ -127,16 +143,16 @@ export class StreamPrivacyBlur {
   // Why at enable time: the true size is only readable while the blur is off, and monitors change.
   private async sizeRestoreFilter(
     session: ObsSession,
-    scene: string | null,
+    sceneItems: unknown[],
     source: string,
     canvas: Record<string, unknown>
   ): Promise<void> {
     let width = Number(canvas.baseWidth)
     let height = Number(canvas.baseHeight)
-    if (scene) {
-      const items = await session.request('GetSceneItemList', { sceneName: scene })
-      const list = Array.isArray(items.sceneItems) ? items.sceneItems : []
-      const item = list.find((entry: unknown) => payloadString(entry, 'sourceName') === source)
+    if (sceneItems.length > 0) {
+      const item = sceneItems.find(
+        (entry: unknown) => payloadString(entry, 'sourceName') === source
+      )
       const transform = payloadField(item, 'sceneItemTransform')
       const sourceWidth = Number(payloadField(transform, 'sourceWidth') ?? 0)
       const sourceHeight = Number(payloadField(transform, 'sourceHeight') ?? 0)

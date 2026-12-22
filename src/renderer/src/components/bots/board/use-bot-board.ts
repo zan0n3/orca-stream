@@ -22,8 +22,13 @@ export type BotBoardState =
 
 // The page is the bot's file: its host is asked again this often while something shows it.
 const BOT_BOARD_POLL_MS = 2_000
+// Why slower when absent: bots without a board.html should not poll every 2s across every channel.
+const BOT_BOARD_ABSENT_POLL_MS = 30_000
+const BOT_BOARD_EVICT_MS = 30_000
 const READ_TIMEOUT_MS = 10_000
 const LOADING: BotBoardState = { status: 'loading' }
+const NONE: BotBoardState = { status: 'none' }
+const FAILED: BotBoardState = { status: 'failed' }
 
 type BoardRead = {
   bot: BotRef
@@ -31,6 +36,8 @@ type BoardRead = {
   revision: string | undefined
   holders: number
   stop: (() => void) | null
+  evictTimer: ReturnType<typeof setTimeout> | null
+  lastAttemptAt: number
   reading: boolean
 }
 
@@ -40,6 +47,9 @@ const listeners = new Set<() => void>()
 let version = 0
 
 function changed(read: BoardRead, state: BotBoardState): void {
+  if (read.state === state) {
+    return
+  }
   read.state = state
   version += 1
   for (const listener of listeners) {
@@ -47,11 +57,20 @@ function changed(read: BoardRead, state: BotBoardState): void {
   }
 }
 
-function readOnce(read: BoardRead): void {
+function readOnce(read: BoardRead, force = false): void {
   if (read.reading) {
     return
   }
+  const now = Date.now()
+  if (
+    !force &&
+    read.state.status === 'none' &&
+    now - read.lastAttemptAt < BOT_BOARD_ABSENT_POLL_MS
+  ) {
+    return
+  }
   read.reading = true
+  read.lastAttemptAt = now
   callBotRpc<BotBoardReadResult>(
     { hostId: read.bot.hostId },
     'bots.board.read',
@@ -61,7 +80,7 @@ function readOnce(read: BoardRead): void {
     .then((result) => {
       if (!result?.board) {
         read.revision = undefined
-        changed(read, { status: 'none' })
+        changed(read, NONE)
       } else if (!('unchanged' in result)) {
         read.revision = result.document?.revision
         changed(read, { status: 'board', view: { document: result.document } })
@@ -70,7 +89,7 @@ function readOnce(read: BoardRead): void {
     // Why keep what shows: a lost contact or an older host says nothing about the board.
     .catch(() => {
       if (read.state.status === 'loading') {
-        changed(read, { status: 'failed' })
+        changed(read, FAILED)
       }
     })
     .finally(() => {
@@ -82,13 +101,26 @@ function holdBotBoard(bot: BotRef): () => void {
   const key = botRefKey(bot)
   let read = reads.get(key)
   if (!read) {
-    read = { bot, state: LOADING, revision: undefined, holders: 0, stop: null, reading: false }
+    read = {
+      bot,
+      state: LOADING,
+      revision: undefined,
+      holders: 0,
+      stop: null,
+      evictTimer: null,
+      lastAttemptAt: 0,
+      reading: false
+    }
     reads.set(key, read)
   }
   const held = read
+  if (held.evictTimer) {
+    clearTimeout(held.evictTimer)
+    held.evictTimer = null
+  }
   held.holders += 1
   if (held.holders === 1) {
-    readOnce(held)
+    readOnce(held, true)
     held.stop = installWindowVisibilityInterval({
       run: () => readOnce(held),
       intervalMs: BOT_BOARD_POLL_MS
@@ -99,6 +131,13 @@ function holdBotBoard(bot: BotRef): () => void {
     if (held.holders === 0) {
       held.stop?.()
       held.stop = null
+      // Why evict: cached boards can hold up to ~8 MiB of inlined base64 images per bot.
+      held.evictTimer = setTimeout(() => {
+        held.evictTimer = null
+        if (held.holders === 0) {
+          reads.delete(key)
+        }
+      }, BOT_BOARD_EVICT_MS)
     }
   }
 }
@@ -139,8 +178,22 @@ export function useBotBoards(
     if (held?.at === version && held.keys === keys) {
       return held.states
     }
+    const keyList = keys ? keys.split('\n') : []
+    if (held && held.keys === keys && held.states.size === keyList.length) {
+      let unchanged = true
+      for (const key of keyList) {
+        if (held.states.get(key) !== (reads.get(key)?.state ?? LOADING)) {
+          unchanged = false
+          break
+        }
+      }
+      if (unchanged) {
+        snapshot.current = { at: version, keys, states: held.states }
+        return held.states
+      }
+    }
     const states = new Map<string, BotBoardState>()
-    for (const key of keys ? keys.split('\n') : []) {
+    for (const key of keyList) {
       states.set(key, reads.get(key)?.state ?? LOADING)
     }
     snapshot.current = { at: version, keys, states }
